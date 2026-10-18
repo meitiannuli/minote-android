@@ -24,21 +24,47 @@ import net.micode.notes.data.Notes;
 import net.micode.notes.tool.ResourceParser;
 
 
+/**
+ * 类名：NoteWidgetProvider_4x
+ * 功能：4x4 尺寸的便签桌面小部件，为基类提供该尺寸专属的布局、背景与类型信息
+ * 所属模块：net.micode.notes.widget（桌面小部件）
+ * 来源：小米便签（MiCode/Notes）开源项目
+ */
 public class NoteWidgetProvider_4x extends NoteWidgetProvider {
+    /**
+     * 功能说明：系统请求更新小部件时调用，交给基类完成统一刷新
+     * @param context 上下文环境
+     * @param appWidgetManager 小部件管理器
+     * @param appWidgetIds 需要更新的小部件 ID 数组
+     */
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
+        // 复用基类的刷新逻辑，本类只负责提供 4x 尺寸的定制信息
         super.update(context, appWidgetManager, appWidgetIds);
     }
 
+    /**
+     * 功能说明：返回 4x4 小部件使用的布局资源
+     * @return 4x4 小部件布局资源 ID
+     */
     protected int getLayoutId() {
         return R.layout.widget_4x;
     }
 
+    /**
+     * 功能说明：根据背景色 ID 返回 4x4 小部件对应的背景图片资源
+     * @param bgId 背景色 ID
+     * @return 4x4 小部件背景图片资源 ID
+     */
     @Override
     protected int getBgResourceId(int bgId) {
         return ResourceParser.WidgetBgResources.getWidget4xBgResource(bgId);
     }
 
+    /**
+     * 功能说明：返回本小部件的类型标识
+     * @return 4x 小部件类型常量 Notes.TYPE_WIDGET_4X
+     */
     @Override
     protected int getWidgetType() {
         return Notes.TYPE_WIDGET_4X;
