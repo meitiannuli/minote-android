@@ -38,7 +38,6 @@ import java.util.ArrayList;
  * 类名：Note
  * 功能：便签数据模型，缓存单条便签的修改值与文本/通话数据，负责把本地修改同步到数据库中
  * 所属模块：net.micode.notes.model（数据模型层）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class Note {
     /** 便签本体待写入数据库的变更字段缓存（键值对形式） */
@@ -284,7 +283,7 @@ public class Note {
          * 功能说明：将缓存的数据变更写入 ContentResolver；数据记录尚不存在则先插入，已存在则并入批量更新
          * @param context 应用上下文，用于获取 ContentResolver
          * @param noteId 数据所属便签的 ID
-         * @return 写入成功返回对应便签的 Uri，失败返回 null
+         * @return 存在批量更新且提交成功时返回对应便签的 Uri；仅发生插入操作或写入失败时返回 null
          */
         Uri pushIntoContentResolver(Context context, long noteId) {
             /**

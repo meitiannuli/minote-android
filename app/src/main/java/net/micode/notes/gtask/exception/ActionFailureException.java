@@ -20,7 +20,6 @@ package net.micode.notes.gtask.exception;
  * 类名：ActionFailureException
  * 功能：表示 Google Tasks 同步过程中业务动作执行失败（如协议解析、数据校验出错）的异常类型
  * 所属模块：net.micode.notes.gtask.exception（同步异常）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class ActionFailureException extends RuntimeException {
     /** 序列化版本号，用于反序列化时校验类结构版本的一致性 */

@@ -24,7 +24,7 @@ import org.json.JSONObject;
  * 类名：Node
  * 功能：GTask 同步数据节点的抽象基类，定义节点公共字段、同步动作常量及本地/远端 JSON 转换接口
  * 所属模块：net.micode.notes.gtask.data（Google Tasks 同步数据层）
- * 来源：小米便签（MiCode/Notes）开源项目
+
  */
 public abstract class Node {
     /** 同步动作：无需同步，两端内容一致 */

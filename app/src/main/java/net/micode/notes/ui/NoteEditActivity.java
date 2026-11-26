@@ -22,24 +22,42 @@ import android.app.AlertDialog;
 import android.app.PendingIntent;
 import android.app.SearchManager;
 import android.appwidget.AppWidgetManager;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ContentUris;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
+import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.os.Bundle;
 import android.preference.PreferenceManager;
+import android.text.Editable;
 import android.text.Spannable;
 import android.text.SpannableString;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.text.format.DateUtils;
+import android.graphics.Typeface;
+import android.text.style.AbsoluteSizeSpan;
 import android.text.style.BackgroundColorSpan;
+import android.text.style.StrikethroughSpan;
+import android.text.style.StyleSpan;
+import android.text.style.UnderlineSpan;
+import android.text.style.BackgroundColorSpan;
+import android.text.style.ForegroundColorSpan;
 import android.util.Log;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.MotionEvent;
+import android.view.inputmethod.BaseInputConnection;
 import android.view.View;
 import android.view.View.OnClickListener;
 import android.view.WindowManager;
@@ -47,17 +65,27 @@ import android.widget.CheckBox;
 import android.widget.CompoundButton;
 import android.widget.CompoundButton.OnCheckedChangeListener;
 import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import net.micode.notes.R;
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 import net.micode.notes.data.Notes;
 import net.micode.notes.data.Notes.TextNote;
 import net.micode.notes.model.WorkingNote;
+import net.micode.notes.tool.SpanStore;
 import net.micode.notes.model.WorkingNote.NoteSettingChangedListener;
 import net.micode.notes.tool.DataUtils;
+import net.micode.notes.tool.ImageStore;
 import net.micode.notes.tool.ResourceParser;
 import net.micode.notes.tool.ResourceParser.TextAppearanceResources;
 import net.micode.notes.ui.DateTimePickerDialog.OnDateTimeSetListener;
@@ -67,6 +95,7 @@ import net.micode.notes.widget.NoteWidgetProvider_4x;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -76,7 +105,6 @@ import java.util.regex.Pattern;
  * 类名：NoteEditActivity
  * 功能：便签编辑界面（Activity），负责便签的创建、编辑与删除，并提供背景色、字号、提醒等设置入口
  * 所属模块：net.micode.notes.ui（界面层）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class NoteEditActivity extends Activity implements OnClickListener,
         NoteSettingChangedListener, OnTextViewChangeListener {
@@ -139,8 +167,20 @@ public class NoteEditActivity extends Activity implements OnClickListener,
         sFontSelectorSelectionMap.put(ResourceParser.TEXT_SUPER, R.id.iv_super_select);
     }
 
+    /** 新建便签时是否直接进入清单模式 */
+    public static final String EXTRA_CHECKLIST = "net.micode.notes.extra.CHECKLIST";
+
     /** 日志标签，打印日志时用于标识来源为便签编辑界面 */
     private static final String TAG = "NoteEditActivity";
+
+    /** 选择图片的请求码 */
+    private static final int REQUEST_PICK_IMAGE = 301;
+
+    /** 单条便签允许插入的最大图片数 */
+    private static final int MAX_IMAGES = 9;
+
+    /** 编辑页展示图片时使用的解码宽度上限（像素） */
+    private static final int IMAGE_DECODE_WIDTH = 1080;
 
     /** 顶部标题栏各子控件的持有者 */
     private HeadViewHolder mNoteHeaderHolder;
@@ -156,6 +196,38 @@ public class NoteEditActivity extends Activity implements OnClickListener,
 
     /** 便签正文编辑框（普通文本模式） */
     private EditText mNoteEditor;
+
+    /** 选中文字后出现的操作条 */
+    private View mSelectionToolbar;
+
+    /** 撤回快照栈：保存每次修改前的整段文本（含样式） */
+    private final Deque<SpannableStringBuilder> mUndoStack =
+            new ArrayDeque<SpannableStringBuilder>();
+
+    /** 撤回栈最大深度 */
+    private static final int MAX_UNDO = 50;
+
+    /** 连续输入合并成一次撤回的时间窗口 */
+    private static final long UNDO_GROUP_MS = 800;
+
+    /** 正在执行撤回，避免把还原动作再记进栈 */
+    private boolean mRestoringUndo;
+
+    /** 取消撤回栈：保存被撤回的内容，支持“取消撤回” */
+    private final Deque<SpannableStringBuilder> mRedoStack =
+            new ArrayDeque<SpannableStringBuilder>();
+
+    /** 头部撤回按钮 */
+    private ImageButton mBtnUndo;
+
+    /** 头部取消撤回按钮 */
+    private ImageButton mBtnRedo;
+
+    /** 上一次文字变更的时间，用于合并连续输入 */
+    private long mLastTextEditTime;
+
+    /** 变更前的文本副本 */
+    private SpannableStringBuilder mBeforeChange;
 
     /** 编辑区所在的面板（滚动容器），背景色随便签背景变化 */
     private View mNoteEditorPanel;
@@ -203,6 +275,11 @@ public class NoteEditActivity extends Activity implements OnClickListener,
         }
         // 初始化各控件引用与字号等资源
         initResources();
+        // 从“新建清单便签”入口进来时，直接切到清单模式
+        if (getIntent().getBooleanExtra(EXTRA_CHECKLIST, false) && mWorkingNote != null
+                && mWorkingNote.getCheckListMode() != TextNote.MODE_CHECK_LIST) {
+            mWorkingNote.setCheckListMode(TextNote.MODE_CHECK_LIST);
+        }
     }
 
     /**
@@ -346,11 +423,19 @@ public class NoteEditActivity extends Activity implements OnClickListener,
         // 应用用户设置的字号到正文编辑框
         mNoteEditor.setTextAppearance(this, TextAppearanceResources
                 .getTexAppearanceResource(mFontSizeId));
+        // 显式指定正文颜色：部分系统版本下字号样式不带 textColor，编辑框会继承到与背景同色的默认值，
+        // 表现为“能输入但看不见字”。四种便签底色都偏浅，统一用深灰色正文
+        mNoteEditor.setTextColor(getResources().getColor(R.color.note_editor_text));
+
         // 清单模式用多个编辑项展示，普通模式直接显示正文并高亮搜索关键字
         if (mWorkingNote.getCheckListMode() == TextNote.MODE_CHECK_LIST) {
             switchToListMode(mWorkingNote.getContent());
         } else {
             mNoteEditor.setText(getHighlightQueryResult(mWorkingNote.getContent(), mUserQuery));
+            // 正文设置完成后再把图片 span 挂回去，保证图文位置一致
+            restoreImageSpans();
+            // 再恢复字体颜色与字号
+            restoreRichSpans();
             // 光标移到文末，方便继续编辑
             mNoteEditor.setSelection(mNoteEditor.getText().length());
         }
@@ -361,6 +446,9 @@ public class NoteEditActivity extends Activity implements OnClickListener,
         // 设置标题栏与正文面板的背景色，使界面与便签保存的背景一致
         mHeadViewPanel.setBackgroundResource(mWorkingNote.getTitleBgResId());
         mNoteEditorPanel.setBackgroundResource(mWorkingNote.getBgColorResId());
+        if (mNoteHeaderHolder != null && mNoteHeaderHolder.tvModified != null) {
+            mNoteHeaderHolder.tvModified.setBackgroundResource(mWorkingNote.getTitleBgResId());
+        }
 
         // 按本地习惯格式化并显示便签的最后修改时间
         mNoteHeaderHolder.tvModified.setText(DateUtils.formatDateTime(this,
@@ -374,6 +462,10 @@ public class NoteEditActivity extends Activity implements OnClickListener,
          */
         // 根据是否设置了提醒决定显示或隐藏提醒信息
         showAlertHeader();
+
+        // 初始加载不属于用户操作，清空撤回栈，避免第一次撤回把内容还原成空
+        mUndoStack.clear();
+        mBeforeChange = null;
     }
 
     /**
@@ -487,6 +579,88 @@ public class NoteEditActivity extends Activity implements OnClickListener,
         mNoteHeaderHolder.ibSetBgColor.setOnClickListener(this);
         mNoteEditor = (EditText) findViewById(R.id.note_edit_view);
         mNoteEditorPanel = findViewById(R.id.sv_note_edit);
+        // 点按正文中的图片时打开预览，其它点击照常交给编辑器定位光标
+        mNoteEditor.setOnTouchListener(new View.OnTouchListener() {
+            public boolean onTouch(View v, MotionEvent event) {
+                if (event.getAction() == MotionEvent.ACTION_UP) {
+                    NoteImageSpan span = findImageSpanAt(event.getX(), event.getY());
+                    if (span != null) {
+                        showImagePreview(span);
+                        return true;
+                    }
+                }
+                return false;
+            }
+        });
+        // 选区工具条：选中文字后出现，提供全选/复制/粘贴/颜色/字号
+        mSelectionToolbar = findViewById(R.id.selection_toolbar);
+        findViewById(R.id.btn_sel_color).setOnClickListener(this);
+        findViewById(R.id.btn_sel_size).setOnClickListener(this);
+        findViewById(R.id.btn_sel_bold).setOnClickListener(this);
+        findViewById(R.id.btn_sel_italic).setOnClickListener(this);
+        findViewById(R.id.btn_sel_underline).setOnClickListener(this);
+        findViewById(R.id.btn_sel_strike).setOnClickListener(this);
+        findViewById(R.id.btn_sel_highlight).setOnClickListener(this);
+        findViewById(R.id.btn_sel_size_s).setOnClickListener(this);
+        findViewById(R.id.btn_sel_size_m).setOnClickListener(this);
+        findViewById(R.id.btn_sel_size_l).setOnClickListener(this);
+        ((NoteEditText) mNoteEditor).setOnSelectionChangedListener(
+                new NoteEditText.OnSelectionChangedListener() {
+                    public void onSelectionChanged(int start, int end) {
+                        updateSelectionToolbar(start, end);
+                    }
+                });
+
+        // 撤回：记录文字变更前的快照；连续输入合并为一次
+        mNoteEditor.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+                if (!mRestoringUndo) {
+                    mBeforeChange = new SpannableStringBuilder(s);
+                }
+            }
+
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            public void afterTextChanged(Editable s) {
+                if (mRestoringUndo) {
+                    return;
+                }
+                long now = System.currentTimeMillis();
+                if (now - mLastTextEditTime > UNDO_GROUP_MS && mBeforeChange != null) {
+                    pushUndoSnapshot(mBeforeChange);
+                }
+                mLastTextEditTime = now;
+            }
+        });
+
+        // 左上角：保存并退出编辑界面
+        findViewById(R.id.btn_exit).setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                saveNote();
+                finish();
+            }
+        });
+        // 头部撤回/取消撤回按钮：位于返回键与“⋮”之间
+        mBtnUndo = (ImageButton) findViewById(R.id.btn_undo);
+        mBtnRedo = (ImageButton) findViewById(R.id.btn_redo);
+        mBtnUndo.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                undo();
+            }
+        });
+        mBtnRedo.setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                redo();
+            }
+        });
+        updateUndoButtons();
+        // 便签头部的“⋮”按钮：弹出编辑菜单（字号、清单模式、分享、提醒、删除等）
+        findViewById(R.id.btn_edit_menu).setOnClickListener(new OnClickListener() {
+            public void onClick(View v) {
+                showEditMenu(v);
+            }
+        });
         mNoteBgColorSelector = findViewById(R.id.note_bg_color_selector);
         // 遍历背景色按钮映射表，为每个颜色按钮统一绑定点击监听
         for (int id : sBgSelectorBtnsMap.keySet()) {
@@ -559,11 +733,32 @@ public class NoteEditActivity extends Activity implements OnClickListener,
      */
     public void onClick(View v) {
         int id = v.getId();
+        // 选区工具条上的操作
+        if (id == R.id.btn_sel_color) {
+            showColorPicker();
+        } else if (id == R.id.btn_sel_size) {
+            showSizePicker();
+        } else if (id == R.id.btn_sel_bold) {
+            applyStyle(Typeface.BOLD);
+        } else if (id == R.id.btn_sel_italic) {
+            applyStyle(Typeface.ITALIC);
+        } else if (id == R.id.btn_sel_underline) {
+            applyUnderline();
+        } else if (id == R.id.btn_sel_strike) {
+            applyStrike();
+        } else if (id == R.id.btn_sel_highlight) {
+            applyHighlight();
+        } else if (id == R.id.btn_sel_size_s) {
+            applySize(14);
+        } else if (id == R.id.btn_sel_size_m) {
+            applySize(18);
+        } else if (id == R.id.btn_sel_size_l) {
+            applySize(24);
         // 点击标题栏设置按钮：展开背景色选择面板并高亮当前颜色
-        if (id == R.id.btn_set_bg_color) {
+        } else if (id == R.id.btn_set_bg_color) {
             mNoteBgColorSelector.setVisibility(View.VISIBLE);
             findViewById(sBgSelectorSelectionMap.get(mWorkingNote.getBgColorId())).setVisibility(
-                    -                    View.VISIBLE);
+                    View.VISIBLE);
         } else if (sBgSelectorBtnsMap.containsKey(id)) {
             // 点击了某个颜色按钮：先取消旧颜色高亮，再保存新颜色并收起面板
             findViewById(sBgSelectorSelectionMap.get(mWorkingNote.getBgColorId())).setVisibility(
@@ -627,6 +822,25 @@ public class NoteEditActivity extends Activity implements OnClickListener,
                 View.VISIBLE);
         mNoteEditorPanel.setBackgroundResource(mWorkingNote.getBgColorResId());
         mHeadViewPanel.setBackgroundResource(mWorkingNote.getTitleBgResId());
+        if (mNoteHeaderHolder != null && mNoteHeaderHolder.tvModified != null) {
+            mNoteHeaderHolder.tvModified.setBackgroundResource(mWorkingNote.getTitleBgResId());
+        }
+    }
+
+    /**
+     * 功能说明：在便签头部“⋮”按钮上弹出编辑菜单，菜单资源与状态刷新复用 onPrepareOptionsMenu
+     * @param anchor 弹出菜单的锚点视图（便签头部的 ⋮ 按钮）
+     */
+    private void showEditMenu(View anchor) {
+        PopupMenu popup = new PopupMenu(this, anchor);
+        // 复用原有菜单装载逻辑，保证清单模式、提醒等菜单项状态正确
+        onPrepareOptionsMenu(popup.getMenu());
+        popup.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
+            public boolean onMenuItemClick(MenuItem item) {
+                return onOptionsItemSelected(item);
+            }
+        });
+        popup.show();
     }
 
     /**
@@ -660,6 +874,11 @@ public class NoteEditActivity extends Activity implements OnClickListener,
         } else {
             menu.findItem(R.id.menu_delete_remind).setVisible(false);
         }
+        // 清单模式下逐行编辑无法保存跨行图片，插入图片菜单置灰
+        MenuItem insertImage = menu.findItem(R.id.menu_insert_image);
+        if (insertImage != null) {
+            insertImage.setEnabled(mWorkingNote.getCheckListMode() != TextNote.MODE_CHECK_LIST);
+        }
         return true;
     }
 
@@ -689,6 +908,8 @@ public class NoteEditActivity extends Activity implements OnClickListener,
                          */
                         public void onClick(DialogInterface dialog, int which) {
                             deleteCurrentNote();
+                            // 删除了便签，返回列表时告知调用方刷新，避免已删除的卡片残留
+                            setResult(RESULT_OK);
                             finish();
                         }
                     });
@@ -698,14 +919,23 @@ public class NoteEditActivity extends Activity implements OnClickListener,
             // 展开字号选择面板并高亮当前字号
             mFontSizeSelector.setVisibility(View.VISIBLE);
             findViewById(sFontSelectorSelectionMap.get(mFontSizeId)).setVisibility(View.VISIBLE);
+        } else if (id == R.id.menu_insert_image) {
+            // 在光标处插入图片
+            pickImage();
         } else if (id == R.id.menu_list_mode) {
-            // 在普通模式与清单模式之间切换
-            mWorkingNote.setCheckListMode(mWorkingNote.getCheckListMode() == 0 ?
-                    TextNote.MODE_CHECK_LIST : 0);
+            // 带图片的便签不允许切到清单模式，避免占位符在逐行编辑里丢失
+            if (mWorkingNote.getCheckListMode() != TextNote.MODE_CHECK_LIST
+                    && ImageStore.count(getContentResolver(), mWorkingNote.getNoteId()) > 0) {
+                Toast.makeText(this, R.string.image_not_supported_in_list,
+                        Toast.LENGTH_SHORT).show();
+            } else {
+                mWorkingNote.setCheckListMode(mWorkingNote.getCheckListMode() == 0 ?
+                        TextNote.MODE_CHECK_LIST : 0);
+            }
         } else if (id == R.id.menu_share) {
-            // 先把当前编辑内容收集到 WorkingNote，再作为纯文本分享出去
+            // 先把当前编辑内容收集到 WorkingNote，再作为纯文本分享出去；图片用文字占位
             getWorkingText();
-            sendTo(this, mWorkingNote.getContent());
+            sendTo(this, DataUtils.stripImagePlaceholders(mWorkingNote.getContent()));
         } else if (id == R.id.menu_send_to_desktop) {
             sendToDesktop();
         } else if (id == R.id.menu_alert) {
@@ -715,7 +945,6 @@ public class NoteEditActivity extends Activity implements OnClickListener,
             // 删除提醒：把提醒时间清零且不再触发闹钟
             mWorkingNote.setAlertDate(0, false);
         }
-// 原来的default break直接删掉，不需要
         return true;
     }
 
@@ -732,7 +961,7 @@ public class NoteEditActivity extends Activity implements OnClickListener,
              * @param date 用户选定的提醒时间（毫秒时间戳）
              */
             public void OnDateTimeSet(AlertDialog dialog, long date) {
-                mWorkingNote.setAlertDate(date	, true);
+                mWorkingNote.setAlertDate(date, true);
             }
         });
         d.show();
@@ -782,10 +1011,10 @@ public class NoteEditActivity extends Activity implements OnClickListener,
             } else {
                 Log.d(TAG, "Wrong note id, should not happen");
             }
-            // 未开启同步时物理删除；开启同步时移入回收站，等待服务端同步
+            // 两种模式都移入回收站，保留 30 天后才自动清理
             if (!isSyncMode()) {
-                if (!DataUtils.batchDeleteNotes(getContentResolver(), ids)) {
-                    Log.e(TAG, "Delete Note error");
+                if (!DataUtils.batchMoveToTrash(getContentResolver(), ids)) {
+                    Log.e(TAG, "Move Note to recycle bin error");
                 }
             } else {
                 if (!DataUtils.batchMoveToFolder(getContentResolver(), ids, Notes.ID_TRASH_FOLER)) {
@@ -823,7 +1052,7 @@ public class NoteEditActivity extends Activity implements OnClickListener,
         if (mWorkingNote.getNoteId() > 0) {
             Intent intent = new Intent(this, AlarmReceiver.class);
             intent.setData(ContentUris.withAppendedId(Notes.CONTENT_NOTE_URI, mWorkingNote.getNoteId()));
-            PendingIntent pendingIntent = PendingIntent.getBroadcast(this, 0, intent, 0);
+            PendingIntent pendingIntent = PendingIntent.getBroadcast(this, 0, intent, PendingIntent.FLAG_IMMUTABLE);
             AlarmManager alarmManager = ((AlarmManager) getSystemService(ALARM_SERVICE));
             showAlertHeader();
             // 取消或设置系统闹钟：RTC_WAKEUP 保证设备休眠时也能唤醒
@@ -972,6 +1201,8 @@ public class NoteEditActivity extends Activity implements OnClickListener,
         View view = LayoutInflater.from(this).inflate(R.layout.note_edit_list_item, null);
         final NoteEditText edit = (NoteEditText) view.findViewById(R.id.et_edit_text);
         edit.setTextAppearance(this, TextAppearanceResources.getTexAppearanceResource(mFontSizeId));
+        // 与正文一致：显式指定深灰色，避免清单项文字在浅色便签纸上看不见
+        edit.setTextColor(getResources().getColor(R.color.note_editor_text));
         CheckBox cb = ((CheckBox) view.findViewById(R.id.cb_edit_item));
         cb.setOnCheckedChangeListener(new OnCheckedChangeListener() {
             /**
@@ -1081,9 +1312,15 @@ public class NoteEditActivity extends Activity implements OnClickListener,
      * @return true 表示保存成功
      */
     private boolean saveNote() {
+        // 保存前先对账图片：更新偏移、清理已移除的附件
+        reconcileImages();
         // 先把界面内容同步到 WorkingNote，再触发数据库保存
         getWorkingText();
         boolean saved = mWorkingNote.saveNote();
+        // 即使正文没有变化（只改了样式），也要把颜色与字号落库
+        if (mWorkingNote.getNoteId() > 0) {
+            persistRichSpans();
+        }
         if (saved) {
             /**
              * There are two modes from List view to edit view, open one note,
@@ -1095,6 +1332,826 @@ public class NoteEditActivity extends Activity implements OnClickListener,
             setResult(RESULT_OK);
         }
         return saved;
+    }
+
+    /**
+     * 功能说明：保存按钮的处理：保存当前便签、提示结果并刷新头部的修改时间；
+     * 便签已存在或已有内容时即使没有新改动也视为保存成功，避免误报“保存失败”
+     */
+    private void saveCurrentNote() {
+        boolean saved = saveNote();
+        if (saved || mWorkingNote.existInDatabase() || !TextUtils.isEmpty(mWorkingNote.getContent())) {
+            Toast.makeText(this, R.string.save_done, Toast.LENGTH_SHORT).show();
+            // 保存后修改时间会刷新，这里同步更新头部显示
+            mNoteHeaderHolder.tvModified.setText(DateUtils.formatDateTime(this,
+                    System.currentTimeMillis(), DateUtils.FORMAT_SHOW_DATE
+                            | DateUtils.FORMAT_NUMERIC_DATE | DateUtils.FORMAT_SHOW_TIME
+                            | DateUtils.FORMAT_SHOW_YEAR));
+        } else {
+            Toast.makeText(this, R.string.save_failed, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /**
+     * 功能说明：选择图片：清单模式与超过上限时直接提示，否则拉起系统文件选择器
+     */
+    private void pickImage() {
+        if (mWorkingNote == null) {
+            return;
+        }
+        if (mWorkingNote.getCheckListMode() == TextNote.MODE_CHECK_LIST) {
+            Toast.makeText(this, R.string.image_not_supported_in_list, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (ImageStore.count(getContentResolver(), mWorkingNote.getNoteId()) >= MAX_IMAGES) {
+            Toast.makeText(this, R.string.image_limit_reached, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("image/*");
+        try {
+            startActivityForResult(intent, REQUEST_PICK_IMAGE);
+        } catch (Exception e) {
+            Log.e(TAG, "Open image picker failed: " + e);
+            Toast.makeText(this, R.string.image_import_failed, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /**
+     * 功能说明：接收系统文件选择器的结果
+     * @param requestCode 请求码
+     * @param resultCode 结果码
+     * @param data 返回的意图，携带选中文件的 Uri
+     */
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_PICK_IMAGE && resultCode == RESULT_OK && data != null) {
+            insertImage(data.getData());
+        }
+    }
+
+    /**
+     * 功能说明：把选中的图片导入私有目录，并在光标处插入占位字符与图片 span；
+     * 插入前先保存正文，确保便签已入库、能拿到附件所属的便签 ID
+     * @param uri 选中的图片 Uri
+     */
+    private void insertImage(Uri uri) {
+        if (uri == null || mWorkingNote == null) {
+            return;
+        }
+        if (mWorkingNote.getCheckListMode() == TextNote.MODE_CHECK_LIST
+                || ImageStore.count(getContentResolver(), mWorkingNote.getNoteId()) >= MAX_IMAGES) {
+            return;
+        }
+        ImageStore.Imported imported = ImageStore.importFrom(this, uri);
+        if (imported == null) {
+            Toast.makeText(this, R.string.image_import_failed, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Bitmap bitmap = ImageStore.decode(this, imported.path, IMAGE_DECODE_WIDTH);
+        if (bitmap == null) {
+            ImageStore.deleteFile(this, imported.path);
+            Toast.makeText(this, R.string.image_import_failed, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        Editable text = mNoteEditor.getText();
+        // 插入前先提交输入法的组合文本，避免 span 落在组合区里被打断
+        BaseInputConnection.removeComposingSpans(text);
+        int at = mNoteEditor.getSelectionStart();
+        if (at < 0) {
+            at = text.length();
+        }
+        String prefix = (at > 0 && text.charAt(at - 1) != '\n') ? "\n" : "";
+        String suffix = (at < text.length() && text.charAt(at) != '\n') ? "\n" : "";
+        text.insert(at, prefix + Notes.ImageNote.PLACEHOLDER_STRING + suffix);
+        int index = at + prefix.length();
+        NoteImageSpan span = new NoteImageSpan(bitmap, 0, imported.path);
+        text.setSpan(span, index, index + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        mNoteEditor.setSelection(index + 1);
+
+        // 先保存正文：新便签要在这里拿到 ID，附件行才有归属
+        saveNote();
+        long noteId = mWorkingNote.getNoteId();
+        long attachmentId = noteId > 0
+                ? ImageStore.insertAttachment(getContentResolver(), noteId, imported, index) : -1;
+        if (attachmentId <= 0) {
+            // 落库失败，回滚占位符与已导入的文件
+            int start = text.getSpanStart(span);
+            int end = text.getSpanEnd(span);
+            if (start >= 0) {
+                text.delete(start, end);
+            }
+            ImageStore.deleteFile(this, imported.path);
+            Toast.makeText(this, R.string.image_import_failed, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        text.removeSpan(span);
+        text.setSpan(new NoteImageSpan(bitmap, attachmentId, imported.path), index, index + 1,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        ImageStore.setHasAttachment(getContentResolver(), noteId, true);
+    }
+
+    /**
+     * 功能说明：把附件行里的图片按字符偏移挂回正文；偏移对不上时按占位符顺序兜底
+     */
+    private void restoreImageSpans() {
+        if (mWorkingNote == null) {
+            return;
+        }
+        Editable text = mNoteEditor.getText();
+        if (text == null) {
+            return;
+        }
+        for (NoteImageSpan old : text.getSpans(0, text.length(), NoteImageSpan.class)) {
+            text.removeSpan(old);
+        }
+        List<ImageStore.Attachment> attachments =
+                ImageStore.query(getContentResolver(), mWorkingNote.getNoteId());
+        boolean[] used = new boolean[text.length()];
+        for (ImageStore.Attachment attachment : attachments) {
+            int position = -1;
+            if (attachment.offset >= 0 && attachment.offset < text.length()
+                    && text.charAt(attachment.offset) == Notes.ImageNote.PLACEHOLDER) {
+                position = attachment.offset;
+            } else {
+                for (int i = 0; i < text.length(); i++) {
+                    if (text.charAt(i) == Notes.ImageNote.PLACEHOLDER && !used[i]) {
+                        position = i;
+                        break;
+                    }
+                }
+            }
+            if (position < 0) {
+                Log.d(TAG, "No placeholder for image " + attachment.path);
+                continue;
+            }
+            Bitmap bitmap = ImageStore.decode(this, attachment.path, IMAGE_DECODE_WIDTH);
+            if (bitmap == null) {
+                Log.d(TAG, "Image file missing: " + attachment.path);
+                continue;
+            }
+            used[position] = true;
+            text.setSpan(new NoteImageSpan(bitmap, attachment.id, attachment.path), position,
+                    position + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+    }
+
+    /**
+     * 功能说明：保存前对账：把仍在正文里的图片偏移写回数据库，删除已被移出正文的附件与文件
+     */
+    private void reconcileImages() {
+        if (mWorkingNote == null || mWorkingNote.getNoteId() <= 0) {
+            return;
+        }
+        if (mWorkingNote.getCheckListMode() == TextNote.MODE_CHECK_LIST) {
+            return;
+        }
+        Editable text = mNoteEditor.getText();
+        if (text == null) {
+            return;
+        }
+        NoteImageSpan[] spans = text.getSpans(0, text.length(), NoteImageSpan.class);
+        HashSet<Long> alive = new HashSet<Long>();
+        for (NoteImageSpan span : spans) {
+            long id = span.getAttachmentId();
+            if (id <= 0) {
+                continue;
+            }
+            int start = text.getSpanStart(span);
+            if (start >= 0) {
+                ImageStore.updateOffset(getContentResolver(), id, start);
+                alive.add(id);
+            }
+        }
+        long noteId = mWorkingNote.getNoteId();
+        for (ImageStore.Attachment attachment : ImageStore.query(getContentResolver(), noteId)) {
+            if (!alive.contains(attachment.id)) {
+                ImageStore.deleteAttachment(getContentResolver(), attachment.id);
+                ImageStore.deleteFile(this, attachment.path);
+            }
+        }
+        ImageStore.setHasAttachment(getContentResolver(), noteId, !alive.isEmpty());
+    }
+
+    /**
+     * 功能说明：根据选区显示或隐藏格式工具条；清单模式下不显示
+     * @param start 选区起点
+     * @param end 选区终点
+     */
+    private void updateSelectionToolbar(int start, int end) {
+        boolean visible = start != end && mWorkingNote != null
+                && mWorkingNote.getCheckListMode() != TextNote.MODE_CHECK_LIST;
+        if (mSelectionToolbar != null) {
+            mSelectionToolbar.setVisibility(visible ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    /**
+     * 功能说明：当前是否有选中的文字
+     * @return true 表示存在非空选区
+     */
+    private boolean hasSelection() {
+        int start = mNoteEditor.getSelectionStart();
+        int end = mNoteEditor.getSelectionEnd();
+        return start >= 0 && end >= 0 && start != end;
+    }
+
+    /**
+     * 功能说明：选区起点（与终点取小值）
+     * @return 起点偏移
+     */
+    private int selectionStart() {
+        return Math.min(mNoteEditor.getSelectionStart(), mNoteEditor.getSelectionEnd());
+    }
+
+    /**
+     * 功能说明：选区终点（与起点取大值）
+     * @return 终点偏移
+     */
+    private int selectionEnd() {
+        return Math.max(mNoteEditor.getSelectionStart(), mNoteEditor.getSelectionEnd());
+    }
+
+    /**
+     * 功能说明：把选中的文字复制到系统剪贴板
+     */
+    private void copySelection() {
+        if (!hasSelection()) {
+            Toast.makeText(this, R.string.selection_need_text, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        CharSequence selected = mNoteEditor.getText()
+                .subSequence(selectionStart(), selectionEnd());
+        ClipboardManager manager = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        manager.setPrimaryClip(ClipData.newPlainText("note", selected));
+        Toast.makeText(this, R.string.selection_copied, Toast.LENGTH_SHORT).show();
+    }
+
+    /**
+     * 功能说明：把剪贴板内容粘贴到光标处（有选区时替换选区）
+     */
+    private void pasteFromClipboard() {
+        ClipboardManager manager = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (manager == null || !manager.hasPrimaryClip() || manager.getPrimaryClip() == null) {
+            return;
+        }
+        CharSequence clip = manager.getPrimaryClip().getItemAt(0).coerceToText(this);
+        if (TextUtils.isEmpty(clip)) {
+            return;
+        }
+        Editable text = mNoteEditor.getText();
+        int start = mNoteEditor.getSelectionStart();
+        int end = mNoteEditor.getSelectionEnd();
+        if (start < 0 || end < 0) {
+            start = end = text.length();
+        }
+        int from = Math.min(start, end);
+        int to = Math.max(start, end);
+        text.replace(from, to, clip);
+        mNoteEditor.setSelection(from + clip.length());
+        saveNote();
+    }
+
+    /**
+     * 功能说明：弹出字体颜色选择框
+     */
+    private void showColorPicker() {
+        if (!hasSelection()) {
+            Toast.makeText(this, R.string.selection_need_text, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final int[] colors = {
+                0xFF222222, 0xFFE53935, 0xFF1E88E5, 0xFF43A047,
+                0xFFFB8C00, 0xFF8E24AA, 0xFF757575
+        };
+        String[] names = getResources().getStringArray(R.array.selection_colors);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.selection_color_title)
+                .setItems(names, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface dialog, int which) {
+                        applyColor(colors[which]);
+                    }
+                })
+                .show();
+    }
+
+    /**
+     * 功能说明：弹出字体大小选择框
+     */
+    private void showSizePicker() {
+        if (!hasSelection()) {
+            Toast.makeText(this, R.string.selection_need_text, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final int[] sizes = {
+                12, 16, 18, 22, 28
+        };
+        String[] names = getResources().getStringArray(R.array.selection_sizes);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.selection_size_title)
+                .setItems(names, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface dialog, int which) {
+                        applySize(sizes[which]);
+                    }
+                })
+                .show();
+    }
+
+    /**
+     * 功能说明：给选区切换加粗或斜体（再次点击取消）
+     * @param style Typeface.BOLD 或 Typeface.ITALIC
+     */
+    private void applyStyle(int style) {
+        if (!hasSelection()) {
+            return;
+        }
+        Editable text = mNoteEditor.getText();
+        int start = selectionStart();
+        int end = selectionEnd();
+        if (end <= start) {
+            return;
+        }
+        pushUndoSnapshot(text);
+        boolean covered = false;
+        for (StyleSpan span : text.getSpans(start, end, StyleSpan.class)) {
+            if (span.getStyle() == style) {
+                if (text.getSpanStart(span) <= start && text.getSpanEnd(span) >= end) {
+                    covered = true;
+                }
+                text.removeSpan(span);
+            }
+        }
+        if (!covered) {
+            text.setSpan(new StyleSpan(style), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        mNoteEditor.setSelection(start, end);
+        saveNote();
+    }
+
+    /**
+     * 功能说明：给选区切换下划线
+     */
+    private void applyUnderline() {
+        toggleSpan(UnderlineSpan.class);
+    }
+
+    /**
+     * 功能说明：给选区切换删除线
+     */
+    private void applyStrike() {
+        toggleSpan(StrikethroughSpan.class);
+    }
+
+    /**
+     * 功能说明：给选区切换黄色高亮底色
+     */
+    private void applyHighlight() {
+        if (!hasSelection()) {
+            return;
+        }
+        Editable text = mNoteEditor.getText();
+        int start = selectionStart();
+        int end = selectionEnd();
+        if (end <= start) {
+            return;
+        }
+        pushUndoSnapshot(text);
+        boolean covered = false;
+        for (BackgroundColorSpan span : text.getSpans(start, end, BackgroundColorSpan.class)) {
+            if (text.getSpanStart(span) <= start && text.getSpanEnd(span) >= end) {
+                covered = true;
+            }
+            text.removeSpan(span);
+        }
+        if (!covered) {
+            text.setSpan(new BackgroundColorSpan(0xFFFFF176), start, end,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        mNoteEditor.setSelection(start, end);
+        saveNote();
+    }
+
+    /**
+     * 功能说明：按类型切换单层样式（下划线、删除线这类没有参数）
+     * @param type 样式类型
+     */
+    private void toggleSpan(Class<?> type) {
+        if (!hasSelection()) {
+            return;
+        }
+        Editable text = mNoteEditor.getText();
+        int start = selectionStart();
+        int end = selectionEnd();
+        if (end <= start) {
+            return;
+        }
+        pushUndoSnapshot(text);
+        boolean covered = false;
+        Object[] spans = text.getSpans(start, end, type);
+        for (Object span : spans) {
+            if (text.getSpanStart(span) <= start && text.getSpanEnd(span) >= end) {
+                covered = true;
+            }
+            text.removeSpan(span);
+        }
+        if (!covered) {
+            try {
+                text.setSpan(type.newInstance(), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            } catch (Exception e) {
+                Log.e(TAG, "toggleSpan failed", e);
+            }
+        }
+        mNoteEditor.setSelection(start, end);
+        saveNote();
+    }
+
+    /**
+     * 功能说明：给选区设置字体颜色，并立即保存样式
+     * @param color 颜色值
+     */
+    private void applyColor(int color) {
+        if (!hasSelection()) {
+            return;
+        }
+        Editable text = mNoteEditor.getText();
+        int start = selectionStart();
+        int end = selectionEnd();
+        if (end <= start) {
+            return;
+        }
+        // 记录修改前的快照，供撤回使用
+        pushUndoSnapshot(text);
+        // 先移除该区间已有的颜色，避免多层叠加
+        for (ForegroundColorSpan span : text.getSpans(start, end, ForegroundColorSpan.class)) {
+            text.removeSpan(span);
+        }
+        text.setSpan(new ForegroundColorSpan(color), start, end,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        mNoteEditor.setSelection(start, end);
+        saveNote();
+    }
+
+    /**
+     * 功能说明：给选区设置字号，并立即保存样式
+     * @param sp 字号（sp）
+     */
+    private void applySize(int sp) {
+        if (!hasSelection()) {
+            return;
+        }
+        Editable text = mNoteEditor.getText();
+        int start = selectionStart();
+        int end = selectionEnd();
+        if (end <= start) {
+            return;
+        }
+        // 记录修改前的快照，供撤回使用
+        pushUndoSnapshot(text);
+        for (AbsoluteSizeSpan span : text.getSpans(start, end, AbsoluteSizeSpan.class)) {
+            text.removeSpan(span);
+        }
+        text.setSpan(new AbsoluteSizeSpan(sp, true), start, end,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        mNoteEditor.setSelection(start, end);
+        saveNote();
+    }
+
+    /**
+     * 功能说明：把数据库里的字体颜色与字号还原到正文
+     */
+    private void restoreRichSpans() {
+        if (mWorkingNote == null || mWorkingNote.getNoteId() <= 0) {
+            return;
+        }
+        String json = SpanStore.load(getContentResolver(), mWorkingNote.getNoteId());
+        if (TextUtils.isEmpty(json)) {
+            return;
+        }
+        Editable text = mNoteEditor.getText();
+        try {
+            JSONArray array = new JSONArray(json);
+            for (int i = 0; i < array.length(); i++) {
+                JSONObject item = array.getJSONObject(i);
+                int start = item.optInt("s", -1);
+                int end = item.optInt("e", -1);
+                if (start < 0 || end <= start || end > text.length()) {
+                    continue;
+                }
+                String type = item.optString("t");
+                if (Notes.SpanNote.TYPE_COLOR.equals(type)) {
+                    try {
+                        int color = Color.parseColor(item.optString("v"));
+                        text.setSpan(new ForegroundColorSpan(color), start, end,
+                                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    } catch (IllegalArgumentException e) {
+                        Log.d(TAG, "Bad color in span: " + item.optString("v"));
+                    }
+                } else if (Notes.SpanNote.TYPE_SIZE.equals(type)) {
+                    int size = item.optInt("v", 0);
+                    if (size > 0) {
+                        text.setSpan(new AbsoluteSizeSpan(size, true), start, end,
+                                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    }
+                } else if (Notes.SpanNote.TYPE_BOLD.equals(type)) {
+                    text.setSpan(new StyleSpan(Typeface.BOLD), start, end,
+                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                } else if (Notes.SpanNote.TYPE_ITALIC.equals(type)) {
+                    text.setSpan(new StyleSpan(Typeface.ITALIC), start, end,
+                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                } else if (Notes.SpanNote.TYPE_UNDERLINE.equals(type)) {
+                    text.setSpan(new UnderlineSpan(), start, end,
+                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                } else if (Notes.SpanNote.TYPE_STRIKE.equals(type)) {
+                    text.setSpan(new StrikethroughSpan(), start, end,
+                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                } else if (Notes.SpanNote.TYPE_HIGHLIGHT.equals(type)) {
+                    text.setSpan(new BackgroundColorSpan(0xFFFFF176), start, end,
+                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Restore rich spans failed", e);
+        }
+    }
+
+    /**
+     * 功能说明：把正文里的字体颜色与字号序列化后写入数据库
+     */
+    private void persistRichSpans() {
+        if (mWorkingNote == null || mWorkingNote.getNoteId() <= 0) {
+            return;
+        }
+        Editable text = mNoteEditor.getText();
+        if (text == null) {
+            return;
+        }
+        JSONArray array = new JSONArray();
+        try {
+            for (ForegroundColorSpan span : text.getSpans(0, text.length(),
+                    ForegroundColorSpan.class)) {
+                int start = text.getSpanStart(span);
+                int end = text.getSpanEnd(span);
+                if (start < 0 || end <= start) {
+                    continue;
+                }
+                JSONObject item = new JSONObject();
+                item.put("s", start);
+                item.put("e", end);
+                item.put("t", Notes.SpanNote.TYPE_COLOR);
+                item.put("v", String.format("#%08X", span.getForegroundColor()));
+                array.put(item);
+            }
+            for (StyleSpan span : text.getSpans(0, text.length(), StyleSpan.class)) {
+                int start = text.getSpanStart(span);
+                int end = text.getSpanEnd(span);
+                if (start < 0 || end <= start) {
+                    continue;
+                }
+                JSONObject item = new JSONObject();
+                item.put("s", start);
+                item.put("e", end);
+                item.put("t", span.getStyle() == Typeface.BOLD
+                        ? Notes.SpanNote.TYPE_BOLD : Notes.SpanNote.TYPE_ITALIC);
+                array.put(item);
+            }
+            for (UnderlineSpan span : text.getSpans(0, text.length(), UnderlineSpan.class)) {
+                int start = text.getSpanStart(span);
+                int end = text.getSpanEnd(span);
+                if (start < 0 || end <= start) {
+                    continue;
+                }
+                JSONObject item = new JSONObject();
+                item.put("s", start);
+                item.put("e", end);
+                item.put("t", Notes.SpanNote.TYPE_UNDERLINE);
+                array.put(item);
+            }
+            for (StrikethroughSpan span : text.getSpans(0, text.length(),
+                    StrikethroughSpan.class)) {
+                int start = text.getSpanStart(span);
+                int end = text.getSpanEnd(span);
+                if (start < 0 || end <= start) {
+                    continue;
+                }
+                JSONObject item = new JSONObject();
+                item.put("s", start);
+                item.put("e", end);
+                item.put("t", Notes.SpanNote.TYPE_STRIKE);
+                array.put(item);
+            }
+            for (BackgroundColorSpan span : text.getSpans(0, text.length(),
+                    BackgroundColorSpan.class)) {
+                int start = text.getSpanStart(span);
+                int end = text.getSpanEnd(span);
+                if (start < 0 || end <= start) {
+                    continue;
+                }
+                JSONObject item = new JSONObject();
+                item.put("s", start);
+                item.put("e", end);
+                item.put("t", Notes.SpanNote.TYPE_HIGHLIGHT);
+                array.put(item);
+            }
+            for (AbsoluteSizeSpan span : text.getSpans(0, text.length(),
+                    AbsoluteSizeSpan.class)) {
+                int start = text.getSpanStart(span);
+                int end = text.getSpanEnd(span);
+                if (start < 0 || end <= start) {
+                    continue;
+                }
+                JSONObject item = new JSONObject();
+                item.put("s", start);
+                item.put("e", end);
+                item.put("t", Notes.SpanNote.TYPE_SIZE);
+                item.put("v", span.getSize());
+                array.put(item);
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Persist rich spans failed", e);
+        }
+        SpanStore.save(getContentResolver(), mWorkingNote.getNoteId(), array.toString());
+    }
+    /**
+     * 功能说明：把一份文本快照压入撤回栈，超过上限时丢弃最旧的
+     * @param text 修改前的文本
+     */
+    private void pushUndoSnapshot(CharSequence text) {
+        // 空文本也是合法快照（例如在空便签里输入第一个字），只过滤 null
+        if (text == null) {
+            return;
+        }
+        mUndoStack.push(new SpannableStringBuilder(text));
+        while (mUndoStack.size() > MAX_UNDO) {
+            mUndoStack.removeLast();
+        }
+        // 有新输入后，原来的“取消撤回”记录作废
+        mRedoStack.clear();
+        updateUndoButtons();
+    }
+
+    /**
+     * 功能说明：撤回上一步修改，整体还原文本与样式
+     */
+    private void undo() {
+        if (mUndoStack.isEmpty()) {
+            Toast.makeText(this, R.string.undo_empty, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        SpannableStringBuilder snapshot = mUndoStack.pop();
+        // 撤回前把当前内容存入“取消撤回”栈
+        mRedoStack.push(new SpannableStringBuilder(mNoteEditor.getText()));
+        while (mRedoStack.size() > MAX_UNDO) {
+            mRedoStack.removeLast();
+        }
+        mRestoringUndo = true;
+        mNoteEditor.setText(snapshot);
+        mNoteEditor.setSelection(mNoteEditor.getText().length());
+        mRestoringUndo = false;
+        mLastTextEditTime = System.currentTimeMillis();
+        saveNote();
+        Toast.makeText(this, R.string.undo_done, Toast.LENGTH_SHORT).show();
+        updateUndoButtons();
+        invalidateOptionsMenu();
+    }
+
+    /**
+     * 功能说明：取消撤回，把刚才撤回的内容重新放回编辑器
+     */
+    private void redo() {
+        if (mRedoStack.isEmpty()) {
+            Toast.makeText(this, R.string.undo_redo_empty, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        SpannableStringBuilder snapshot = mRedoStack.pop();
+        // 取消撤回前，把当前内容放回撤回栈，允许再次撤回
+        mUndoStack.push(new SpannableStringBuilder(mNoteEditor.getText()));
+        while (mUndoStack.size() > MAX_UNDO) {
+            mUndoStack.removeLast();
+        }
+        mRestoringUndo = true;
+        mNoteEditor.setText(snapshot);
+        mNoteEditor.setSelection(mNoteEditor.getText().length());
+        mRestoringUndo = false;
+        mLastTextEditTime = System.currentTimeMillis();
+        saveNote();
+        Toast.makeText(this, R.string.undo_redo_done, Toast.LENGTH_SHORT).show();
+        updateUndoButtons();
+        invalidateOptionsMenu();
+    }
+
+    /**
+     * 功能说明：根据撤回/取消撤回栈是否为空，更新头部按钮的可用状态
+     */
+    private void updateUndoButtons() {
+        if (mBtnUndo == null || mBtnRedo == null) {
+            return;
+        }
+        mBtnUndo.setEnabled(!mUndoStack.isEmpty());
+        mBtnUndo.setAlpha(mUndoStack.isEmpty() ? 0.35f : 1f);
+        mBtnRedo.setEnabled(!mRedoStack.isEmpty());
+        mBtnRedo.setAlpha(mRedoStack.isEmpty() ? 0.35f : 1f);
+    }
+
+    /**
+     * 功能说明：支持 Ctrl+Z 撤回
+     * @param event 按键事件
+     * @return true 表示事件已处理
+     */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN
+                && event.isCtrlPressed()
+                && event.getKeyCode() == KeyEvent.KEYCODE_Z) {
+            undo();
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+    /**
+     * 功能说明：找出触摸点命中的图片 span
+     * @param x 触摸点横坐标
+     * @param y 触摸点纵坐标
+     * @return 命中的 span；没有则返回 null
+     */
+    private NoteImageSpan findImageSpanAt(float x, float y) {
+        Editable text = mNoteEditor.getText();
+        if (text == null || text.length() == 0) {
+            return null;
+        }
+        int offset = mNoteEditor.getOffsetForPosition(x, y);
+        if (offset < 0 || offset >= text.length()) {
+            return null;
+        }
+        NoteImageSpan[] spans = text.getSpans(offset, offset + 1, NoteImageSpan.class);
+        return spans.length > 0 ? spans[0] : null;
+    }
+
+    /**
+     * 功能说明：弹出图片预览，并提供删除入口
+     * @param span 被点击的图片 span
+     */
+    private void showImagePreview(final NoteImageSpan span) {
+        Bitmap bitmap = ImageStore.decode(this, span.getPath(), IMAGE_DECODE_WIDTH);
+        if (bitmap == null) {
+            Toast.makeText(this, R.string.image_missing, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        ImageView image = new ImageView(this);
+        image.setImageBitmap(bitmap);
+        image.setAdjustViewBounds(true);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.image_preview_title)
+                .setView(image)
+                .setPositiveButton(R.string.image_delete_title, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface dialog, int which) {
+                        confirmRemoveImage(span);
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    /**
+     * 功能说明：删除图片前的二次确认
+     * @param span 待删除的图片 span
+     */
+    private void confirmRemoveImage(final NoteImageSpan span) {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.image_delete_title)
+                .setMessage(R.string.image_delete_confirm)
+                .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface dialog, int which) {
+                        removeImage(span);
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    /**
+     * 功能说明：从正文移除图片占位符，并删除附件行与磁盘文件
+     * @param span 待删除的图片 span
+     */
+    private void removeImage(NoteImageSpan span) {
+        Editable text = mNoteEditor.getText();
+        int start = text.getSpanStart(span);
+        int end = text.getSpanEnd(span);
+        if (start >= 0 && end > start) {
+            text.delete(start, end);
+        }
+        long attachmentId = span.getAttachmentId();
+        if (attachmentId > 0) {
+            ImageStore.deleteAttachment(getContentResolver(), attachmentId);
+        }
+        ImageStore.deleteFile(this, span.getPath());
+        if (mWorkingNote != null && mWorkingNote.getNoteId() > 0) {
+            ImageStore.setHasAttachment(getContentResolver(), mWorkingNote.getNoteId(),
+                    ImageStore.count(getContentResolver(), mWorkingNote.getNoteId()) > 0);
+        }
+        saveNote();
     }
 
     /**

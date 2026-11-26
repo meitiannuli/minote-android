@@ -29,7 +29,6 @@ import java.util.HashMap;
  * 类名：Contact
  * 功能：根据电话号码查询系统通讯录中的联系人姓名，并对查询结果做缓存，避免重复查询
  * 所属模块：net.micode.notes.data（数据层：数据库与 ContentProvider）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class Contact {
     /** 联系人查询结果缓存：键为电话号码、值为联系人姓名，避免同一号码重复查询系统通讯录 */
@@ -47,8 +46,6 @@ public class Contact {
 
     /**
      * 功能说明：根据电话号码查询联系人姓名，优先返回缓存结果；未命中缓存时查询系统通讯录并写入缓存
-     * @param context 应用上下文，用于获取系统 ContentResolver 以查询通讯录
-     * @param phoneNumber 待查询的电话号码，作为匹配条件
      * @return 与号码匹配的联系人姓名，未匹配到时返回 null
      */
     public static String getContact(Context context, String phoneNumber) {

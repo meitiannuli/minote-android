@@ -349,7 +349,7 @@ public class Task extends Node {
                 noteInfo = mMetaInfo.getJSONObject(GTaskStringUtils.META_HEAD_NOTE);
             }
 
-            // 元信息中已无便签数据，说明本地内容缺失，以服务器为准回写本地
+            // 元信息中已无便签数据（元数据可能已被删除），以本地内容为准更新远端任务
             if (noteInfo == null) {
                 Log.w(TAG, "it seems that note meta has been deleted");
                 return SYNC_ACTION_UPDATE_REMOTE;

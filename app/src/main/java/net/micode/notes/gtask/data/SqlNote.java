@@ -42,7 +42,6 @@ import java.util.ArrayList;
  * 类名：SqlNote
  * 功能：GTask 同步中“便签”（Note）表的数据库操作封装，负责便签及其数据记录在本地数据库与同步 JSON 之间的转换、提交与版本校验
  * 所属模块：net.micode.notes.gtask.data（Google Tasks 同步数据层）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class SqlNote {
     /** 日志标签：输出日志时标识本类，便于按类过滤排查 */
@@ -533,7 +532,6 @@ public class SqlNote {
 
     /**
      * 功能说明：设置父文件夹 id，并记入变更集合
-     * @param id 父文件夹的数据库 id
      */
     public void setParentId(long id) {
         mParentId = id;
@@ -542,7 +540,6 @@ public class SqlNote {
 
     /**
      * 功能说明：记录便签对应的 GTask id（同步成功后回填）
-     * @param gid GTask 服务器侧 id
      */
     public void setGtaskId(String gid) {
         mDiffNoteValues.put(NoteColumns.GTASK_ID, gid);
@@ -550,7 +547,6 @@ public class SqlNote {
 
     /**
      * 功能说明：记录本次同步时服务器的最后修改时间，作为下次比较的基准
-     * @param syncId 服务器最后修改时间戳
      */
     public void setSyncId(long syncId) {
         mDiffNoteValues.put(NoteColumns.SYNC_ID, syncId);

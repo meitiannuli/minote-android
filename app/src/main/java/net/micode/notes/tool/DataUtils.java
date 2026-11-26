@@ -39,7 +39,6 @@ import java.util.HashSet;
  * 类名：DataUtils
  * 功能：数据处理工具类，提供便签的批量删除、移动以及各类数据库查询的静态操作方法
  * 所属模块：net.micode.notes.tool（工具层）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class DataUtils {
     /** 日志标签，供 Log 输出使用 */
@@ -97,13 +96,13 @@ public class DataUtils {
      * 功能说明：将单条便签移动到目标文件夹
      * @param resolver 内容解析器
      * @param id 便签 ID
-     * @param srcFolderId 原文件夹 ID（记录到 ORIGIN_PARENT_ID，供撤销移动使用）
+     * @param srcFolderId 原文件夹 ID（记录到 ORIGIN_PARENT_ID 列，供 GTask 同步时识别便签是否被移动）
      * @param desFolderId 目标文件夹 ID
      */
     public static void moveNoteToFoler(ContentResolver resolver, long id, long srcFolderId, long desFolderId) {
         ContentValues values = new ContentValues();
         values.put(NoteColumns.PARENT_ID, desFolderId);
-        // 同时保存原文件夹 ID，便于用户撤销移动操作
+        // 同时保存原文件夹 ID，供 GTask 同步时识别便签是否被移动
         values.put(NoteColumns.ORIGIN_PARENT_ID, srcFolderId);
         // 标记本地已修改，触发后续同步
         values.put(NoteColumns.LOCAL_MODIFIED, 1);
@@ -146,6 +145,50 @@ public class DataUtils {
             Log.e(TAG, String.format("%s: %s", e.toString(), e.getMessage()));
         } catch (OperationApplicationException e) {
             Log.e(TAG, String.format("%s: %s", e.toString(), e.getMessage()));
+        }
+        return false;
+    }
+
+    /**
+     * 功能说明：把一组便签移入回收站，同时刷新修改时间，便于回收站按删除时间排序与 30 天清理
+     * @param resolver 内容解析器
+     * @param ids 待移入回收站的便签 ID 集合
+     * @return 成功返回 true
+     */
+    public static boolean batchMoveToTrash(ContentResolver resolver, HashSet<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return true;
+        }
+        ArrayList<ContentProviderOperation> operationList =
+                new ArrayList<ContentProviderOperation>();
+        long now = System.currentTimeMillis();
+        for (long id : ids) {
+            // 先记下便签原来的文件夹，恢复时才能回到原处（私密空间也在其中）
+            long origin = Notes.ID_ROOT_FOLDER;
+            Cursor cursor = resolver.query(
+                    ContentUris.withAppendedId(Notes.CONTENT_NOTE_URI, id),
+                    new String[] {
+                            NoteColumns.PARENT_ID
+                    }, null, null, null);
+            if (cursor != null) {
+                if (cursor.moveToFirst()) {
+                    origin = cursor.getLong(0);
+                }
+                cursor.close();
+            }
+            ContentProviderOperation.Builder builder = ContentProviderOperation
+                    .newUpdate(ContentUris.withAppendedId(Notes.CONTENT_NOTE_URI, id));
+            builder.withValue(NoteColumns.PARENT_ID, Notes.ID_TRASH_FOLER);
+            builder.withValue(NoteColumns.ORIGIN_PARENT_ID, origin);
+            builder.withValue(NoteColumns.MODIFIED_DATE, now);
+            builder.withValue(NoteColumns.LOCAL_MODIFIED, 1);
+            operationList.add(builder.build());
+        }
+        try {
+            ContentProviderResult[] results = resolver.applyBatch(Notes.AUTHORITY, operationList);
+            return results != null && results.length > 0 && results[0] != null;
+        } catch (Exception e) {
+            Log.e(TAG, "move to trash failed: " + e.getMessage());
         }
         return false;
     }
@@ -367,7 +410,7 @@ public class DataUtils {
      * 功能说明：获取指定便签的摘要内容
      * @param resolver 内容解析器
      * @param noteId 便签 ID
-     * @return 摘要文本；若便签不存在则抛出异常
+     * @return 摘要文本；便签不存在时返回空字符串，查询失败（cursor 为 null）时抛出异常
      */
     public static String getSnippetById(ContentResolver resolver, long noteId) {
         Cursor cursor = resolver.query(Notes.CONTENT_NOTE_URI,
@@ -384,7 +427,7 @@ public class DataUtils {
             cursor.close();
             return snippet;
         }
-        // 游标为空说明便签不存在，抛出异常提示调用方
+        // 游标为 null 说明查询失败，抛出异常提示调用方（便签不存在时上面已返回空字符串）
         throw new IllegalArgumentException("Note is not found with id: " + noteId);
     }
 
@@ -395,8 +438,8 @@ public class DataUtils {
      */
     public static String getFormattedSnippet(String snippet) {
         if (snippet != null) {
-            // 先去掉首尾空白字符
-            snippet = snippet.trim();
+            // 先把图片占位符换成可读文字，再去掉首尾空白
+            snippet = stripImagePlaceholders(snippet).trim();
             int index = snippet.indexOf('\n');
             if (index != -1) {
                 // 摘要只显示第一行，截断到第一个换行符
@@ -404,5 +447,17 @@ public class DataUtils {
             }
         }
         return snippet;
+    }
+
+    /**
+     * 功能说明：把正文里的图片占位符替换成可读文字，供列表、导出、分享、小部件等纯文本出口使用
+     * @param text 原始文本，可能包含图片占位字符 U+FFFC
+     * @return 替换后的文本；入参为空时返回原值
+     */
+    public static String stripImagePlaceholders(String text) {
+        if (text == null) {
+            return null;
+        }
+        return text.replace(Notes.ImageNote.PLACEHOLDER_STRING, Notes.ImageNote.TEXT_PLACEHOLDER);
     }
 }

@@ -31,20 +31,18 @@ import net.micode.notes.data.Notes.NoteColumns;
  * 类名：NotesDatabaseHelper
  * 功能：负责便签 SQLite 数据库的创建、note/data 两张表的建表与触发器维护，以及跨版本的数据迁移
  * 所属模块：net.micode.notes.data（数据层：数据库与 ContentProvider）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class NotesDatabaseHelper extends SQLiteOpenHelper {
     /** 数据库文件名 */
     private static final String DB_NAME = "note.db";
 
     /** 当前数据库版本号，表结构变更时递增该值以触发 onUpgrade 升级逻辑 */
-    private static final int DB_VERSION = 4;
+    private static final int DB_VERSION = 5;
 
     /**
      * 接口名：TABLE
      * 功能：定义 note 与 data 两张表的表名常量，供建表 SQL 与增删改查语句统一引用
      * 所属模块：net.micode.notes.data（数据层：数据库与 ContentProvider）
-     * 来源：小米便签（MiCode/Notes）开源项目
      */
     public interface TABLE {
         /** 便签/文件夹表名 */
@@ -66,6 +64,7 @@ public class NotesDatabaseHelper extends SQLiteOpenHelper {
             NoteColumns.ID + " INTEGER PRIMARY KEY," +
             NoteColumns.PARENT_ID + " INTEGER NOT NULL DEFAULT 0," +
             NoteColumns.ALERTED_DATE + " INTEGER NOT NULL DEFAULT 0," +
+            NoteColumns.IS_PINNED + " INTEGER NOT NULL DEFAULT 0," +
             NoteColumns.BG_COLOR_ID + " INTEGER NOT NULL DEFAULT 0," +
             NoteColumns.CREATED_DATE + " INTEGER NOT NULL DEFAULT (strftime('%s','now') * 1000)," +
             NoteColumns.HAS_ATTACHMENT + " INTEGER NOT NULL DEFAULT 0," +
@@ -117,7 +116,6 @@ public class NotesDatabaseHelper extends SQLiteOpenHelper {
         " END";
 
     /**
-     * Decrease folder's note count when move note from folder
      * 将便签移出某文件夹时，令原文件夹的便签计数减 1
      */
     private static final String NOTE_DECREASE_FOLDER_COUNT_ON_UPDATE_TRIGGER =
@@ -131,7 +129,6 @@ public class NotesDatabaseHelper extends SQLiteOpenHelper {
         " END";
 
     /**
-     * Increase folder's note count when insert new note to the folder
      * 向文件夹插入新便签时，令该文件夹的便签计数加 1
      */
     private static final String NOTE_INCREASE_FOLDER_COUNT_ON_INSERT_TRIGGER =
@@ -144,7 +141,6 @@ public class NotesDatabaseHelper extends SQLiteOpenHelper {
         " END";
 
     /**
-     * Decrease folder's note count when delete note from the folder
      * 从文件夹删除便签时，令该文件夹的便签计数减 1
      */
     private static final String NOTE_DECREASE_FOLDER_COUNT_ON_DELETE_TRIGGER =
@@ -158,7 +154,6 @@ public class NotesDatabaseHelper extends SQLiteOpenHelper {
         " END";
 
     /**
-     * Update note's content when insert data with type {@link DataConstants#NOTE}
      * 插入文本便签数据后，把内容同步到 note 表的摘要列，供列表直接展示
      */
     private static final String DATA_UPDATE_NOTE_CONTENT_ON_INSERT_TRIGGER =
@@ -172,7 +167,6 @@ public class NotesDatabaseHelper extends SQLiteOpenHelper {
         " END";
 
     /**
-     * Update note's content when data with {@link DataConstants#NOTE} type has changed
      * 文本便签数据被修改后，同步更新对应便签的摘要列
      */
     private static final String DATA_UPDATE_NOTE_CONTENT_ON_UPDATE_TRIGGER =
@@ -186,7 +180,6 @@ public class NotesDatabaseHelper extends SQLiteOpenHelper {
         " END";
 
     /**
-     * Update note's content when data with {@link DataConstants#NOTE} type has deleted
      * 文本便签数据被删除后，把对应便签的摘要清空
      */
     private static final String DATA_UPDATE_NOTE_CONTENT_ON_DELETE_TRIGGER =
@@ -200,7 +193,6 @@ public class NotesDatabaseHelper extends SQLiteOpenHelper {
         " END";
 
     /**
-     * Delete datas belong to note which has been deleted
      * 删除便签时级联删除属于它的所有数据行，避免留下孤儿数据
      */
     private static final String NOTE_DELETE_DATA_ON_DELETE_TRIGGER =
@@ -212,8 +204,7 @@ public class NotesDatabaseHelper extends SQLiteOpenHelper {
         " END";
 
     /**
-     * Delete notes belong to folder which has been deleted
-     * 删除文件夹时级联删除其下的便签行（子文件夹内的便签由该触发器递归处理）
+     * 删除文件夹时级联删除其下的便签行（仅删除直接子便签，子文件夹内的便签不会递归处理）
      */
     private static final String FOLDER_DELETE_NOTES_ON_DELETE_TRIGGER =
         "CREATE TRIGGER folder_delete_notes_on_delete " +
@@ -224,7 +215,6 @@ public class NotesDatabaseHelper extends SQLiteOpenHelper {
         " END";
 
     /**
-     * Move notes belong to folder which has been moved to trash folder
      * 文件夹被移入回收站时，把其下便签也一并移入回收站
      */
     private static final String FOLDER_MOVE_NOTES_ON_TRASH_TRIGGER =
@@ -291,36 +281,27 @@ public class NotesDatabaseHelper extends SQLiteOpenHelper {
         // ContentValues 用于按列名组织待插入的数据
         ContentValues values = new ContentValues();
 
-        /**
-         * call record foler for call notes
-         * 通话记录文件夹，用于存放通话便签
-         */
+        //通话记录文件夹，用于存放通话便签
         values.put(NoteColumns.ID, Notes.ID_CALL_RECORD_FOLDER);
         values.put(NoteColumns.TYPE, Notes.TYPE_SYSTEM);
         db.insert(TABLE.NOTE, null, values);
 
-        /**
-         * root folder which is default folder
-         * 根文件夹，即默认文件夹
-         */
+        //根文件夹，即默认文件夹
+
         values.clear();
         values.put(NoteColumns.ID, Notes.ID_ROOT_FOLDER);
         values.put(NoteColumns.TYPE, Notes.TYPE_SYSTEM);
         db.insert(TABLE.NOTE, null, values);
 
-        /**
-         * temporary folder which is used for moving note
-         * 临时文件夹，用于暂存移动中的便签
-         */
+        //临时文件夹，用于暂存移动中的便签
         values.clear();
         values.put(NoteColumns.ID, Notes.ID_TEMPARAY_FOLDER);
         values.put(NoteColumns.TYPE, Notes.TYPE_SYSTEM);
         db.insert(TABLE.NOTE, null, values);
 
-        /**
-         * create trash folder
-         * 回收站文件夹，删除的便签先移入此处
-         */
+
+         //回收站文件夹，删除的便签先移入此处
+
         values.clear();
         values.put(NoteColumns.ID, Notes.ID_TRASH_FOLER);
         values.put(NoteColumns.TYPE, Notes.TYPE_SYSTEM);
@@ -413,6 +394,12 @@ public class NotesDatabaseHelper extends SQLiteOpenHelper {
             oldVersion++;
         }
 
+        // 版本 4 升级到 v5，为 note 表新增 is_pinned 列
+        if (oldVersion == 4) {
+            upgradeToV5(db);
+            oldVersion++;
+        }
+
         // 表结构变化过则重建两张表的触发器，保证触发器逻辑与新结构一致
         if (reCreateTriggers) {
             reCreateNoteTableTriggers(db);
@@ -468,6 +455,15 @@ public class NotesDatabaseHelper extends SQLiteOpenHelper {
     private void upgradeToV4(SQLiteDatabase db) {
         // 新增 version 列，初始值为 0，之后每次修改便签时版本号自增
         db.execSQL("ALTER TABLE " + TABLE.NOTE + " ADD COLUMN " + NoteColumns.VERSION
+                + " INTEGER NOT NULL DEFAULT 0");
+    }
+
+    /**
+     * 功能说明：v4 升级到 v5：为 note 表新增 is_pinned 列，保存置顶状态
+     * @param db 待升级的数据库
+     */
+    private void upgradeToV5(SQLiteDatabase db) {
+        db.execSQL("ALTER TABLE " + TABLE.NOTE + " ADD COLUMN " + NoteColumns.IS_PINNED
                 + " INTEGER NOT NULL DEFAULT 0");
     }
 }

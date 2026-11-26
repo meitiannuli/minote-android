@@ -32,7 +32,6 @@ import android.widget.NumberPicker;
  * 类名：DateTimePicker
  * 功能：日期时间选择控件，用四个 NumberPicker 滚动条组合选择日期、小时、分钟和上午/下午
  * 所属模块：net.micode.notes.ui（界面层）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class DateTimePicker extends FrameLayout {
 

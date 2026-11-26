@@ -31,7 +31,6 @@ import net.micode.notes.R;
  * 类名：DropdownMenu
  * 功能：下拉菜单控件，把按钮与弹出菜单绑定，点击按钮弹出菜单并转发菜单项点击事件
  * 所属模块：net.micode.notes.ui（界面层）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class DropdownMenu {
     /** 触发下拉菜单的按钮，同时用于显示当前选中项的标题 */

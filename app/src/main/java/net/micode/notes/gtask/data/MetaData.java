@@ -29,7 +29,6 @@ import org.json.JSONObject;
  * 类名：MetaData
  * 功能：GTask 同步中的“元数据”节点，记录任务/列表与本地笔记、文件夹之间的关联关系（关联 gid）
  * 所属模块：net.micode.notes.gtask.data（Google Tasks 同步数据层）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class MetaData extends Task {
     /** 日志标签：输出日志时标识本类，便于按类过滤排查 */

@@ -40,7 +40,6 @@ import java.io.PrintStream;
  * 类名：BackupUtils
  * 功能：便签备份工具类，将数据库中的便签导出为 SD 卡上的文本文件
  * 所属模块：net.micode.notes.tool（工具层）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class BackupUtils {
     /** 日志标签 */
@@ -285,8 +284,9 @@ public class BackupUtils {
                             // 普通文本数据：直接输出内容，空内容不打印
                             String content = dataCursor.getString(DATA_COLUMN_CONTENT);
                             if (!TextUtils.isEmpty(content)) {
+                                // 图片在导出文件里用文字占位，图片文件本身不导出
                                 ps.println(String.format(getFormat(FORMAT_NOTE_CONTENT),
-                                        content));
+                                        DataUtils.stripImagePlaceholders(content)));
                             }
                         }
                     } while (dataCursor.moveToNext());
@@ -327,12 +327,19 @@ public class BackupUtils {
             // First export folder and its notes
             // 先导出文件夹及其下的便签
             // 查询条件：类型为文件夹且不在回收站，或为通话记录文件夹
+            String folderSelection = "(" + NoteColumns.TYPE + "=" + Notes.TYPE_FOLDER + " AND "
+                    + NoteColumns.PARENT_ID + "<>" + Notes.ID_TRASH_FOLER + ") OR "
+                    + NoteColumns.ID + "=" + Notes.ID_CALL_RECORD_FOLDER;
+            // 私密空间不参与导出，避免密码保护的内容被明文备份
+            long privateFolderId = Notes.getPrivateFolderId(mContext);
+            if (privateFolderId > 0) {
+                folderSelection = "(" + folderSelection + ") AND " + NoteColumns.ID + "<>"
+                        + privateFolderId;
+            }
             Cursor folderCursor = mContext.getContentResolver().query(
                     Notes.CONTENT_NOTE_URI,
                     NOTE_PROJECTION,
-                    "(" + NoteColumns.TYPE + "=" + Notes.TYPE_FOLDER + " AND "
-                            + NoteColumns.PARENT_ID + "<>" + Notes.ID_TRASH_FOLER + ") OR "
-                            + NoteColumns.ID + "=" + Notes.ID_CALL_RECORD_FOLDER, null, null);
+                    folderSelection, null, null);
 
             if (folderCursor != null) {
                 if (folderCursor.moveToFirst()) {

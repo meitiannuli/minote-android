@@ -24,7 +24,6 @@ import android.content.Intent;
  * 类名：AlarmReceiver
  * 功能：接收便签提醒闹钟到期的广播，并把用户带到提醒展示界面
  * 所属模块：net.micode.notes.ui（界面层）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class AlarmReceiver extends BroadcastReceiver {
     /**

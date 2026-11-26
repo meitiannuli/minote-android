@@ -17,4 +17,6 @@
 
 <resources>
     <color name="user_query_highlight">#335b5b5b</color>
+    <!-- 便签正文/清单项的文字颜色，四种便签底色（黄/蓝/绿/红）上都要清晰可读 -->
+    <color name="note_editor_text">#FF222222</color>
 </resources>

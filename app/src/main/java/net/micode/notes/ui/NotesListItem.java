@@ -34,7 +34,6 @@ import net.micode.notes.tool.ResourceParser.NoteItemBgResources;
  * 类名：NotesListItem
  * 功能：便签列表项的视图封装（继承 LinearLayout），负责把单条便签/文件夹数据渲染为列表中的一行
  * 所属模块：net.micode.notes.ui（界面层）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class NotesListItem extends LinearLayout {
     /** 提醒/类型图标（闹钟、通话记录图标）。 */

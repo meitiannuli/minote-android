@@ -39,7 +39,6 @@ import net.micode.notes.data.NotesDatabaseHelper.TABLE;
  * 类名：NotesProvider
  * 功能：对外提供便签与便签数据的增删改查入口，封装底层 SQLite 操作，并支持全文搜索与搜索建议
  * 所属模块：net.micode.notes.data（数据层：数据库与 ContentProvider）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class NotesProvider extends ContentProvider {
     /** URI 匹配器：把不同格式的 URI 映射为对应操作码，在静态块中一次性注册 */
@@ -182,8 +181,15 @@ public class NotesProvider extends ContentProvider {
                 try {
                     // 把关键字包成 LIKE 通配形式，实现"包含即匹配"的模糊搜索
                     searchString = String.format("%%%s%%", searchString);
+                    // 搜索时排除私密空间里的便签，避免未解锁就能从搜索结果看到私密内容
+                    String searchQuery = NOTES_SNIPPET_SEARCH_QUERY;
+                    long privateFolderId = Notes.getPrivateFolderId(getContext());
+                    if (privateFolderId > 0) {
+                        searchQuery = searchQuery + " AND " + NoteColumns.PARENT_ID + "<>"
+                                + privateFolderId;
+                    }
                     // 以参数绑定方式执行搜索 SQL，防止 SQL 注入
-                    c = db.rawQuery(NOTES_SNIPPET_SEARCH_QUERY,
+                    c = db.rawQuery(searchQuery,
                             new String[] { searchString });
                 } catch (IllegalStateException ex) {
                     // 搜索失败仅记录日志，让调用方拿到 null 游标自行处理
@@ -271,11 +277,8 @@ public class NotesProvider extends ContentProvider {
                 break;
             case URI_NOTE_ITEM:
                 id = uri.getPathSegments().get(1);
-                /**
-                 * ID that smaller than 0 is system folder which is not allowed to
-                 * trash
-                 * ID 小于等于 0 的是系统文件夹，不允许删除
-                 */
+
+                 //ID 小于等于 0 的是系统文件夹，不允许删除
                 long noteId = Long.valueOf(id);
                 // 系统文件夹受保护，直接跳过删除
                 if (noteId <= 0) {

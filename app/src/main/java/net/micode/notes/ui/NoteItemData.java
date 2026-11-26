@@ -30,7 +30,7 @@ import net.micode.notes.tool.DataUtils;
  * 类名：NoteItemData
  * 功能：便签列表项的数据封装，从数据库游标解析字段并提供各项查询接口
  * 所属模块：net.micode.notes.ui（界面层）
- * 来源：小米便签（MiCode/Notes）开源项目
+
  */
 public class NoteItemData {
     /** 查询便签列表时使用的数据库列投影，只取界面需要的字段 */
@@ -47,6 +47,7 @@ public class NoteItemData {
         NoteColumns.TYPE,
         NoteColumns.WIDGET_ID,
         NoteColumns.WIDGET_TYPE,
+        NoteColumns.IS_PINNED,
     };
 
     /** 便签 id 列在 PROJECTION 中的下标 */
@@ -73,6 +74,8 @@ public class NoteItemData {
     private static final int WIDGET_ID_COLUMN             = 10;
     /** 小部件类型列下标 */
     private static final int WIDGET_TYPE_COLUMN           = 11;
+    /** 置顶状态列下标 */
+    private static final int IS_PINNED_COLUMN             = 12;
 
     /** 便签或文件夹的 id */
     private long mId;
@@ -98,6 +101,8 @@ public class NoteItemData {
     private int mWidgetId;
     /** 关联桌面小部件的类型 */
     private int mWidgetType;
+    /** 是否置顶 */
+    private boolean mIsPinned;
     /** 通话记录便签对应的联系人姓名 */
     private String mName;
     /** 通话记录便签对应的电话号码 */
@@ -135,6 +140,7 @@ public class NoteItemData {
         mType = cursor.getInt(TYPE_COLUMN);
         mWidgetId = cursor.getInt(WIDGET_ID_COLUMN);
         mWidgetType = cursor.getInt(WIDGET_TYPE_COLUMN);
+        mIsPinned = cursor.getInt(IS_PINNED_COLUMN) > 0;
 
         mPhoneNumber = "";
         // 通话记录便签需要额外查出号码与联系人姓名
@@ -264,6 +270,14 @@ public class NoteItemData {
      * 功能说明：判断该便签是否包含附件
      * @return true 表示包含附件
      */
+    /**
+     * 功能说明：返回该便签是否置顶
+     * @return true 表示已置顶
+     */
+    public boolean isPinned() {
+        return mIsPinned;
+    }
+
     public boolean hasAttachment() {
         return mHasAttachment;
     }

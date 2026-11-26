@@ -44,7 +44,6 @@ import java.io.IOException;
  * 类名：AlarmAlertActivity
  * 功能：弹出便签提醒对话框并播放闹钟提示音，让用户及时处理到期的便签
  * 所属模块：net.micode.notes.ui（界面层）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class AlarmAlertActivity extends Activity implements OnClickListener, OnDismissListener {
     /** 触发本次提醒的便签在数据库中的 ID，从 Intent 中解析得到 */

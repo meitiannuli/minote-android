@@ -23,6 +23,78 @@
     <string name="widget_havenot_content">No associated note found, click to create associated note.</string>
     <string name="widget_under_visit_mode">Privacy mode，can not see note content</string>
     <string name="notelist_string_info">...</string>
+    <string name="image_preview_title">Image</string>
+    <string name="agent_settings_title">Model settings</string>
+    <string name="agent_base_url_hint">API base URL, e.g. https://api.deepseek.com/v1</string>
+    <string name="agent_api_key_hint">API key</string>
+    <string name="agent_model_hint">Model name, e.g. deepseek-chat</string>
+    <string name="agent_saved">Saved</string>
+    <string name="agent_real_mode">Model</string>
+    <string name="agent_fallback">I didn\'t quite catch that. Could you rephrase?</string>
+    <string name="agent_title">AI assistant</string>
+    <string name="agent_demo_mode">Demo mode</string>
+    <string name="agent_input_hint">What are you looking for?</string>
+    <string name="agent_send">Send</string>
+    <string name="agent_back">Back</string>
+    <string name="agent_tool_card">%1$s: %2$s</string>
+    <string name="agent_error">Something went wrong: %1$s</string>
+    <string name="agent_intro">Hi, I\'m your notes assistant. Ask me what folders you have, or let me find your to-dos.</string>
+    <string name="selection_all">Select all</string>
+    <string name="selection_copy">Copy</string>
+    <string name="selection_paste">Paste</string>
+    <string name="selection_color">Color</string>
+    <string name="selection_size">Size</string>
+    <string name="selection_color_title">Text color</string>
+    <string name="selection_size_title">Text size</string>
+    <string name="selection_copied">Copied</string>
+    <string name="selection_need_text">Select some text first</string>
+    <string-array name="selection_colors">
+        <item>Black</item>
+        <item>Red</item>
+        <item>Blue</item>
+        <item>Green</item>
+        <item>Orange</item>
+        <item>Purple</item>
+        <item>Gray</item>
+    </string-array>
+    <string-array name="selection_sizes">
+        <item>Small 12</item>
+        <item>Body 16</item>
+        <item>Medium 18</item>
+        <item>Large 22</item>
+        <item>Huge 28</item>
+    </string-array>
+    <string name="menu_undo">Undo</string>
+    <string name="undo_done">Undone</string>
+    <string name="undo_empty">Nothing to undo</string>
+    <string name="menu_layout_to_list">Switch to list</string>
+    <string name="menu_layout_to_grid">Switch to grid</string>
+    <string name="layout_list_on">List mode</string>
+    <string name="layout_grid_on">Grid mode</string>
+    <string name="menu_sort_by_created">Sort by created date</string>
+    <string name="menu_sort_by_modified">Sort by modified date</string>
+    <string name="sort_created_on">Sorted by creation date</string>
+    <string name="sort_modified_on">Sorted by modified date</string>
+    <string name="agent_not_configured">No model connected yet, so I can only do simple lookups. Tap here to add an API URL and key.</string>
+    <string name="agent_test">Test</string>
+    <string name="agent_test_ok">Connection OK</string>
+    <string name="agent_test_failed">Connection failed: %1$s</string>
+    <string name="agent_test_running">Testing…</string>
+    <string name="agent_localhost_error">Cannot connect: 127.0.0.1 / localhost means this phone itself. On a real device, use the provider public API URL, e.g. https://api.deepseek.com/v1</string>
+    <string name="agent_url_hint">127.0.0.1 / localhost points to this phone. Use a public API URL.</string>
+    <string name="agent_tool_list_folders">List folders</string>
+    <string name="agent_tool_search_notes">Search notes</string>
+    <string name="menu_insert_image">Insert image</string>
+    <string name="image_limit_reached">Up to 9 images per note</string>
+    <string name="image_import_failed">Failed to add image</string>
+    <string name="image_not_supported_in_list">Images are not available in checklist mode</string>
+    <string name="image_delete_title">Delete image</string>
+    <string name="image_delete_confirm">Remove this image from the note?</string>
+    <string name="image_missing">Image missing</string>
+    <string name="note_save">Save</string>
+    <string name="note_exit">Exit</string>
+    <string name="save_done">Saved</string>
+    <string name="save_failed">Save failed</string>
     <string name="notelist_menu_new">Add note</string>
     <string name="delete_remind_time_message">Delete reminder successfully</string>
     <string name="set_remind_time_message">Set reminder</string>
@@ -40,6 +112,29 @@
     <string name="file_name_txt_format">notes_%s.txt</string>
     <!-- notes list string -->
     <string name="format_folder_files_count">(%d)</string>
+    <string name="folder_empty">Empty folder</string>
+    <string name="format_folder_note_count">%d notes</string>
+    <string name="empty_list_hint">No notes here yet.\nTap + to create one.</string>
+    <string name="private_space_skip">Skip</string>
+    <string name="private_space_forgot_password">Forgot password?</string>
+    <string name="private_space_set_question_title">Set a security question (optional)</string>
+    <string name="private_space_question_hint">Security question</string>
+    <string name="private_space_answer_hint">Answer</string>
+    <string name="private_space_recover_title">Recover password</string>
+    <string name="private_space_wrong_answer">Wrong answer</string>
+    <string name="private_space_new_password_title">Set new password</string>
+    <string name="private_space_no_recovery">No security question was set, so the password cannot be recovered. You can only clear the private space, which deletes all notes inside.</string>
+    <string name="private_space_clear_title">Clear private space</string>
+    <string name="private_space_clear_confirm">All notes in the private space will be deleted permanently. Continue?</string>
+    <string name="private_space_cleared">Private space cleared</string>
+    <string name="private_space_question_empty">Please fill in the question and the answer</string>    <string name="private_space_name">Private space</string>
+    <string name="private_space_set_title">Set private space password</string>
+    <string name="private_space_enter_title">Enter private space</string>
+    <string name="private_space_password_hint">Password</string>
+    <string name="private_space_password_confirm_hint">Confirm password</string>
+    <string name="private_space_password_short">Password must be at least 4 characters</string>
+    <string name="private_space_password_mismatch">The two passwords do not match</string>
+    <string name="private_space_wrong_password">Wrong password</string>    <string name="menu_function_entry">Functions</string>
     <string name="menu_create_folder">New Folder</string>
     <string name="menu_export_text">Export text</string>
     <string name="menu_sync">Sync</string>
@@ -132,4 +227,34 @@
         <item quantity="other"><xliff:g id="number" example="15">%1$s</xliff:g> results for \"<xliff:g id="search" example="???">%2$s</xliff:g>\"</item>
     </plurals>
 
+    <string name="undo_redo_empty">Nothing to redo</string>
+    <string name="undo_redo_done">Redo done</string>
+    <string name="menu_redo">Redo</string>
+    <string name="selection_bold">B</string>
+    <string name="selection_italic">I</string>
+    <string name="selection_underline">U</string>
+    <string name="selection_strike">S</string>
+    <string name="selection_highlight">Highlight</string>
+    <string name="selection_size_s">S</string>
+    <string name="selection_size_m">M</string>
+    <string name="selection_size_l">L</string>
+    <string name="menu_pin">Pin</string>
+    <string name="menu_pinned">Pinned to top</string>
+    <string name="menu_unpinned">Unpinned</string>
+    <string name="recycle_bin">Recycle bin</string>
+    <string name="recycle_empty">Recycle bin is empty</string>
+    <string name="recycle_restore">Restore</string>
+    <string name="recycle_delete_forever">Delete permanently</string>
+    <string name="recycle_restored">Restored</string>
+    <string name="recycle_deleted">Deleted permanently</string>
+    <string name="recycle_confirm_delete">Delete permanently? This cannot be undone.</string>
+    <string name="nav_notes">Notes</string>
+    <string name="recycle_moved">Moved to recycle bin</string>
+    <string name="recycle_undo">Undo</string>
+    <string name="recycle_clear">Empty</string>
+    <string name="recycle_cleared">Recycle bin emptied</string>
+    <string name="recycle_clear_confirm">Empty the recycle bin? All notes will be deleted permanently.</string>
+    <string name="recycle_deleted_at">Deleted %1$s · %2$d days left</string>
+    <string name="new_note_text">Text note</string>
+    <string name="new_note_checklist">Checklist</string>
 </resources>

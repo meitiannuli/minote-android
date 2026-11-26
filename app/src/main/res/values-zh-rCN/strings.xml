@@ -23,6 +23,78 @@
     <string name="widget_havenot_content">没有关联内容，点击新建便签。</string>
     <string name="widget_under_visit_mode">访客模式下，便签内容不可见</string>
     <string name="notelist_string_info">...</string>
+    <string name="image_preview_title">图片</string>
+    <string name="agent_settings_title">模型设置</string>
+    <string name="agent_base_url_hint">API 地址，如 https://api.deepseek.com/v1</string>
+    <string name="agent_api_key_hint">API Key</string>
+    <string name="agent_model_hint">模型名，如 deepseek-chat</string>
+    <string name="agent_saved">已保存</string>
+    <string name="agent_real_mode">已接入模型</string>
+    <string name="agent_fallback">这句我没太听懂，换个说法再试试？</string>
+    <string name="agent_title">AI 助手</string>
+    <string name="agent_demo_mode">演示模式</string>
+    <string name="agent_input_hint">想找点什么？</string>
+    <string name="agent_send">发送</string>
+    <string name="agent_back">返回</string>
+    <string name="agent_tool_card">%1$s，%2$s</string>
+    <string name="agent_error">出了点问题：%1$s</string>
+    <string name="agent_intro">嗨，我是便签助手。想看看有哪些文件夹，或者让我帮你找找待办，直接说就行。</string>
+    <string name="selection_all">全选</string>
+    <string name="selection_copy">复制</string>
+    <string name="selection_paste">粘贴</string>
+    <string name="selection_color">颜色</string>
+    <string name="selection_size">字号</string>
+    <string name="selection_color_title">字体颜色</string>
+    <string name="selection_size_title">字体大小</string>
+    <string name="selection_copied">已复制</string>
+    <string name="selection_need_text">请先选择文字</string>
+    <string-array name="selection_colors">
+        <item>黑</item>
+        <item>红</item>
+        <item>蓝</item>
+        <item>绿</item>
+        <item>橙</item>
+        <item>紫</item>
+        <item>灰</item>
+    </string-array>
+    <string-array name="selection_sizes">
+        <item>小 12</item>
+        <item>正文 16</item>
+        <item>中 18</item>
+        <item>大 22</item>
+        <item>特大 28</item>
+    </string-array>
+    <string name="menu_undo">撤回</string>
+    <string name="undo_done">已撤回</string>
+    <string name="undo_empty">没有可撤回的操作</string>
+    <string name="menu_layout_to_list">切换到列表模式</string>
+    <string name="menu_layout_to_grid">切换为宫格模式</string>
+    <string name="layout_list_on">已切换为列表模式</string>
+    <string name="layout_grid_on">已切换为宫格模式</string>
+    <string name="menu_sort_by_created">按创建日期排序</string>
+    <string name="menu_sort_by_modified">按修改日期排序</string>
+    <string name="sort_created_on">已按创建日期排序</string>
+    <string name="sort_modified_on">已按修改日期排序</string>
+    <string name="agent_not_configured">还没接上模型，现在只能做点简单的查询。点这里填一下 API 地址和 Key 吧。</string>
+    <string name="agent_test">测试连接</string>
+    <string name="agent_test_ok">连接成功</string>
+    <string name="agent_test_failed">连接失败：%1$s</string>
+    <string name="agent_test_running">正在测试…</string>
+    <string name="agent_localhost_error">无法连接：127.0.0.1 / localhost 指的是手机本机，真机上请填写服务商的公网地址，例如 https://api.deepseek.com/v1</string>
+    <string name="agent_url_hint">127.0.0.1 / localhost 指向手机本机，请填写公网 API 地址</string>
+    <string name="agent_tool_list_folders">列出文件夹</string>
+    <string name="agent_tool_search_notes">搜索便签</string>
+    <string name="menu_insert_image">插入图片</string>
+    <string name="image_limit_reached">每条便签最多 9 张图片</string>
+    <string name="image_import_failed">图片添加失败</string>
+    <string name="image_not_supported_in_list">清单模式暂不支持图片</string>
+    <string name="image_delete_title">删除图片</string>
+    <string name="image_delete_confirm">确定从便签中移除这张图片？</string>
+    <string name="image_missing">图片已丢失</string>
+    <string name="note_save">保存</string>
+    <string name="note_exit">退出</string>
+    <string name="save_done">已保存</string>
+    <string name="save_failed">保存失败</string>
     <string name="notelist_menu_new">新建便签</string>
     <string name="delete_remind_time_message">成功删除提醒</string>
     <string name="set_remind_time_message">创建提醒</string>
@@ -36,6 +108,29 @@
     <string name="note_link_web">浏览网页</string>
     <string name="note_link_other">打开地图</string>
     <!-- note list string -->
+    <string name="folder_empty">空文件夹</string>
+    <string name="format_folder_note_count">%d 条便签</string>
+    <string name="empty_list_hint">这里还没有便签\n点右下角 + 新建一条</string>
+    <string name="private_space_skip">跳过</string>
+    <string name="private_space_forgot_password">忘记密码？</string>
+    <string name="private_space_set_question_title">设置安全问题（可选）</string>
+    <string name="private_space_question_hint">安全问题</string>
+    <string name="private_space_answer_hint">答案</string>
+    <string name="private_space_recover_title">找回密码</string>
+    <string name="private_space_wrong_answer">答案错误</string>
+    <string name="private_space_new_password_title">设置新密码</string>
+    <string name="private_space_no_recovery">没有设置安全问题，密码无法找回。只能清空私密空间，其中的便签会被全部删除。</string>
+    <string name="private_space_clear_title">清空私密空间</string>
+    <string name="private_space_clear_confirm">私密空间里的所有便签将被永久删除，确定继续？</string>
+    <string name="private_space_cleared">私密空间已清空</string>
+    <string name="private_space_question_empty">请填写问题和答案</string>    <string name="private_space_name">私密空间</string>
+    <string name="private_space_set_title">设置私密空间密码</string>
+    <string name="private_space_enter_title">进入私密空间</string>
+    <string name="private_space_password_hint">密码</string>
+    <string name="private_space_password_confirm_hint">确认密码</string>
+    <string name="private_space_password_short">密码至少 4 位</string>
+    <string name="private_space_password_mismatch">两次输入的密码不一致</string>
+    <string name="private_space_wrong_password">密码错误</string>    <string name="menu_function_entry">功能</string>
     <string name="menu_create_folder">新建文件夹</string>
     <string name="menu_export_text">导出文本</string>
     <string name="menu_sync">同步</string>
@@ -123,4 +218,37 @@
         <item quantity="other"><xliff:g id="NUMBER">%1$s</xliff:g> 条符合“<xliff:g id="SEARCH">%2$s</xliff:g>”的搜索结果</item>
     </plurals>
 
+    <string name="file_path">/MIUI/notes/</string>
+    <string name="file_name_txt_format">notes_%s.txt</string>
+    <string name="format_folder_files_count">(%d)</string>
+    <string name="preferences_last_sync_time_format">yyyy-MM-dd hh:mm:ss</string>    <string name="undo_redo_empty">没有可取消的撤回</string>
+    <string name="undo_redo_done">已取消撤回</string>
+    <string name="menu_redo">取消撤回</string>
+    <string name="selection_bold">加粗</string>
+    <string name="selection_italic">斜体</string>
+    <string name="selection_underline">下划线</string>
+    <string name="selection_strike">删除线</string>
+    <string name="selection_highlight">高亮</string>
+    <string name="selection_size_s">小</string>
+    <string name="selection_size_m">中</string>
+    <string name="selection_size_l">大</string>
+    <string name="menu_pin">置顶</string>
+    <string name="menu_pinned">已置顶</string>
+    <string name="menu_unpinned">已取消置顶</string>
+    <string name="recycle_bin">回收站</string>
+    <string name="recycle_empty">回收站为空</string>
+    <string name="recycle_restore">恢复</string>
+    <string name="recycle_delete_forever">彻底删除</string>
+    <string name="recycle_restored">已恢复</string>
+    <string name="recycle_deleted">已彻底删除</string>
+    <string name="recycle_confirm_delete">彻底删除后无法恢复，确定删除吗？</string>
+    <string name="nav_notes">便签</string>
+    <string name="recycle_moved">已移入回收站</string>
+    <string name="recycle_undo">撤销</string>
+    <string name="recycle_clear">清空</string>
+    <string name="recycle_cleared">已清空回收站</string>
+    <string name="recycle_clear_confirm">清空回收站？里面的便签会被彻底删除。</string>
+    <string name="recycle_deleted_at">删除于 %1$s · 剩余 %2$d 天</string>
+    <string name="new_note_text">文本便签</string>
+    <string name="new_note_checklist">清单便签</string>
 </resources>

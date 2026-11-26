@@ -28,6 +28,7 @@ import android.widget.RemoteViews;
 import net.micode.notes.R;
 import net.micode.notes.data.Notes;
 import net.micode.notes.data.Notes.NoteColumns;
+import net.micode.notes.tool.DataUtils;
 import net.micode.notes.tool.ResourceParser;
 import net.micode.notes.ui.NoteEditActivity;
 import net.micode.notes.ui.NotesListActivity;
@@ -36,7 +37,6 @@ import net.micode.notes.ui.NotesListActivity;
  * 类名：NoteWidgetProvider
  * 功能：桌面便签小部件的公共基类，负责小部件数据查询、界面刷新与点击跳转等通用逻辑
  * 所属模块：net.micode.notes.widget（桌面小部件）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public abstract class NoteWidgetProvider extends AppWidgetProvider {
     /** 小部件展示所需的数据库字段：便签 ID、背景色、内容摘要 */
@@ -173,12 +173,13 @@ public abstract class NoteWidgetProvider extends AppWidgetProvider {
                             context.getString(R.string.widget_under_visit_mode));
                     // 隐私模式下不允许直接查看便签，改为跳转便签列表
                     pendingIntent = PendingIntent.getActivity(context, appWidgetIds[i], new Intent(
-                            context, NotesListActivity.class), PendingIntent.FLAG_UPDATE_CURRENT);
+                            context, NotesListActivity.class), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                 } else {
                     // 正常模式显示便签摘要，点击直接打开对应便签
-                    rv.setTextViewText(R.id.widget_text, snippet);
+                    // 小部件是纯文本，图片占位符替换成可读文字
+                    rv.setTextViewText(R.id.widget_text, DataUtils.stripImagePlaceholders(snippet));
                     pendingIntent = PendingIntent.getActivity(context, appWidgetIds[i], intent,
-                            PendingIntent.FLAG_UPDATE_CURRENT);
+                            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                 }
 
                 // 把点击事件绑定到文本控件上

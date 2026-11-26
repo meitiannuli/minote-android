@@ -27,7 +27,6 @@ import android.os.IBinder;
  * 类名：GTaskSyncService
  * 功能：负责在后台执行 Google Tasks 同步的 Android 服务，接收启动/取消同步的请求并向界面广播同步进度
  * 所属模块：net.micode.notes.gtask.remote（Google Tasks 同步通信与调度）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class GTaskSyncService extends Service {
     /** Intent 附加数据中携带同步动作类型的键名 */

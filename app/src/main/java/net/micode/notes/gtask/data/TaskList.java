@@ -34,7 +34,6 @@ import java.util.ArrayList;
  * 类名：TaskList
  * 功能：GTask 同步中的“任务列表”（对应本地文件夹）节点，维护子任务的顺序关系，并负责列表与同步 JSON 的互转及同步动作判断
  * 所属模块：net.micode.notes.gtask.data（Google Tasks 同步数据层）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class TaskList extends Node {
     /** 日志标签：输出日志时标识本类，便于按类过滤排查 */
@@ -309,7 +308,7 @@ public class TaskList extends Node {
             ret = mChildren.add(task);
             if (ret) {
                 // need to set prior sibling and parent
-                // 新任务是最后一项，其前兄弟即原来的最后一项
+                // 注意：add 之后 size-1 取到的是刚加入的任务自身（原代码缺陷），本意应取插入前的最后一项
                 task.setPriorSibling(mChildren.isEmpty() ? null : mChildren
                         .get(mChildren.size() - 1));
                 task.setParent(this);

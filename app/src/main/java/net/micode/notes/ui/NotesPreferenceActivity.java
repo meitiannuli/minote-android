@@ -27,6 +27,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.os.Bundle;
 import android.preference.Preference;
 import android.preference.Preference.OnPreferenceClickListener;
@@ -52,7 +53,6 @@ import net.micode.notes.gtask.remote.GTaskSyncService;
  * 类名：NotesPreferenceActivity
  * 功能：便签应用的设置界面，负责同步账号的添加、更换与移除以及手动同步操作
  * 所属模块：net.micode.notes.ui（界面层）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class NotesPreferenceActivity extends PreferenceActivity {
     /** 保存便签偏好设置的 SharedPreferences 文件名 */
@@ -79,6 +79,9 @@ public class NotesPreferenceActivity extends PreferenceActivity {
     /** 接收 GTask 同步服务进度广播的接收器 */
     private GTaskReceiver mReceiver;
 
+    /** 接收器是否已成功注册，销毁时据此决定是否注销 */
+    private boolean mReceiverRegistered;
+
     /** 进入选择账号对话框前系统中已有的 Google 账号列表 */
     private Account[] mOriAccounts;
 
@@ -93,10 +96,6 @@ public class NotesPreferenceActivity extends PreferenceActivity {
     protected void onCreate(Bundle icicle) {
         super.onCreate(icicle);
 
-        /* using the app icon for navigation */
-        // 启用 ActionBar 上的返回键，点击应用图标可返回便签列表
-        getActionBar().setDisplayHomeAsUpEnabled(true);
-
         // 从 XML 资源文件加载偏好设置项
         addPreferencesFromResource(R.xml.preferences);
         // 找到账号分组控件，后续动态填充账号条目
@@ -105,14 +104,26 @@ public class NotesPreferenceActivity extends PreferenceActivity {
         IntentFilter filter = new IntentFilter();
         // 只监听 GTask 同步服务的状态广播
         filter.addAction(GTaskSyncService.GTASK_SERVICE_BROADCAST_NAME);
-        // 注册接收器，实时刷新同步进度显示
-        registerReceiver(mReceiver, filter);
+        // 注册接收器，实时刷新同步进度显示；Android 13 起必须声明是否对外导出
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(mReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(mReceiver, filter);
+        }
+        mReceiverRegistered = true;
 
         // 初始化为空，表示尚未记录原始账号列表
         mOriAccounts = null;
         // 加载带应用图标的头部视图并添加到设置列表顶部
         View header = LayoutInflater.from(this).inflate(R.layout.settings_header, null);
-        getListView().addHeaderView(header, null, true);
+        // 标题栏上的返回按钮：直接关闭设置页
+        header.findViewById(R.id.btn_settings_back).setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                finish();
+            }
+        });
+        // 头部不参与点击，避免出现列表选中态
+        getListView().addHeaderView(header, null, false);
     }
 
     /**
@@ -159,9 +170,10 @@ public class NotesPreferenceActivity extends PreferenceActivity {
      */
     @Override
     protected void onDestroy() {
-        // 接收器已注册才需要注销，判空保证安全
-        if (mReceiver != null) {
+        // 接收器已注册才需要注销，避免重复注销抛异常
+        if (mReceiverRegistered) {
             unregisterReceiver(mReceiver);
+            mReceiverRegistered = false;
         }
         super.onDestroy();
     }

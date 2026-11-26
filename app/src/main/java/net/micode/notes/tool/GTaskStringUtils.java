@@ -20,7 +20,6 @@ package net.micode.notes.tool;
  * 类名：GTaskStringUtils
  * 功能：GTask（Google 任务）同步所用 JSON 字段名与文件夹名称的字符串常量集合，供同步模块统一引用
  * 所属模块：net.micode.notes.tool（工具层）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class GTaskStringUtils {
 

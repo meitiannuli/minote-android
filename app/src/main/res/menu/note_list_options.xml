@@ -18,6 +18,12 @@
 <menu
     xmlns:android="http://schemas.android.com/apk/res/android">
     <item
+        android:id="@+id/pin"
+        android:icon="@drawable/ic_pin"
+        android:title="@string/menu_pin"
+        android:showAsAction="always|withText" />
+
+    <item
         android:id="@+id/move"
         android:title="@string/menu_move"
         android:icon="@drawable/menu_move"

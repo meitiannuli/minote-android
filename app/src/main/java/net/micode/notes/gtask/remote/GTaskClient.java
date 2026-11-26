@@ -65,7 +65,6 @@ import java.util.zip.InflaterInputStream;
  * 类名：GTaskClient
  * 功能：Google Tasks 网络通信客户端（单例），负责账号登录鉴权以及任务的增删改查、移动等全部服务器交互
  * 所属模块：net.micode.notes.gtask.remote（Google Tasks 同步通信与调度）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class GTaskClient {
     /** 日志标签，取类名便于在日志中按类过滤定位 */

@@ -52,7 +52,6 @@ import java.util.Map;
  * 类名：GTaskManager
  * 功能：Google Tasks 同步管理器（单例），负责登录、拉取远端列表、与本地数据库双向比较并执行增删改同步
  * 所属模块：net.micode.notes.gtask.remote（Google Tasks 同步通信与调度）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class GTaskManager {
     /** 日志标签，取类名便于在日志中按类过滤定位 */
@@ -97,7 +96,7 @@ public class GTaskManager {
     /** 远端全部节点（列表与任务）gid 到对象的映射，同步时不断移除已处理项 */
     private HashMap<String, Node> mGTaskHashMap;
 
-    /** 远端元数据节点 gid 到对象的映射，用于保存本地 ID 等附加信息 */
+    /** 便签 gid 到其对应元数据节点的映射（键为元数据关联的便签 gid，值为 MetaData），用于保存本地 ID 等附加信息 */
     private HashMap<String, MetaData> mMetaHashMap;
 
     /** 存放全部元数据节点的特殊任务列表 */
@@ -948,7 +947,7 @@ public class GTaskManager {
 
     /**
      * 功能说明：获取当前用于同步的 Google 账号名
-     * @return 账号名（尚未登录时可能为 null）
+     * @return 账号名；若客户端尚未登录会在此处抛出 NullPointerException，调用前需确保已登录
      */
     public String getSyncAccount() {
         return GTaskClient.getInstance().getSyncAccount().name;

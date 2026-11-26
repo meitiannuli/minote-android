@@ -26,7 +26,6 @@ import net.micode.notes.ui.NotesPreferenceActivity;
  * 类名：ResourceParser
  * 功能：资源解析工具类，把颜色/字体等抽象配置编号映射为具体的资源 ID，供界面选择背景与文字样式
  * 所属模块：net.micode.notes.tool（工具层）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class ResourceParser {
 

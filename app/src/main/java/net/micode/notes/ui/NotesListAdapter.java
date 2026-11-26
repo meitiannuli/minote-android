@@ -35,7 +35,6 @@ import java.util.Iterator;
  * 类名：NotesListAdapter
  * 功能：便签列表的数据适配器（继承 CursorAdapter），负责把数据库游标中的数据绑定到列表项视图，并维护多选模式下的勾选状态
  * 所属模块：net.micode.notes.ui（界面层）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class NotesListAdapter extends CursorAdapter {
     /** 日志标签，用于记录本类相关日志。 */

@@ -30,9 +30,8 @@ import net.micode.notes.data.Notes.NoteColumns;
 
 /**
  * 类名：AlarmInitReceiver
- * 功能：在系统启动完成或时间发生变化后，为所有未到期的便签提醒重新注册系统闹钟
+ * 功能：系统启动完成后，为所有未到期的便签提醒重新注册系统闹钟
  * 所属模块：net.micode.notes.ui（界面层）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class AlarmInitReceiver extends BroadcastReceiver {
 
@@ -48,7 +47,7 @@ public class AlarmInitReceiver extends BroadcastReceiver {
     private static final int COLUMN_ALERTED_DATE      = 1;
 
     /**
-     * 功能说明：接收开机完成或时间变化广播，查询所有提醒时间未到的便签并逐一重新注册系统闹钟
+     * 功能说明：接收开机完成广播，查询所有提醒时间未到的便签并逐一重新注册系统闹钟
      * @param context 接收广播的上下文环境
      * @param intent 触发的广播意图
      */
@@ -75,7 +74,7 @@ public class AlarmInitReceiver extends BroadcastReceiver {
                     // 把便签 ID 写入 Intent 数据，便于闹钟触发时定位对应便签
                     sender.setData(ContentUris.withAppendedId(Notes.CONTENT_NOTE_URI, c.getLong(COLUMN_ID)));
                     // 包装成 PendingIntent，保证闹钟触发时携带相同的数据
-                    PendingIntent pendingIntent = PendingIntent.getBroadcast(context, 0, sender, 0);
+                    PendingIntent pendingIntent = PendingIntent.getBroadcast(context, 0, sender, PendingIntent.FLAG_IMMUTABLE);
                     // 获取系统闹钟管理服务
                     AlarmManager alermManager = (AlarmManager) context
                             .getSystemService(Context.ALARM_SERVICE);

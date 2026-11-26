@@ -28,7 +28,6 @@ import net.micode.notes.tool.ResourceParser;
  * 类名：NoteWidgetProvider_2x
  * 功能：2x2 尺寸的便签桌面小部件，为基类提供该尺寸专属的布局、背景与类型信息
  * 所属模块：net.micode.notes.widget（桌面小部件）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class NoteWidgetProvider_2x extends NoteWidgetProvider {
     /**

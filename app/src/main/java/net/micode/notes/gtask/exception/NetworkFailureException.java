@@ -20,7 +20,6 @@ package net.micode.notes.gtask.exception;
  * 类名：NetworkFailureException
  * 功能：表示 Google Tasks 同步过程中网络通信失败（连接超时、IO 错误等）的受检异常类型
  * 所属模块：net.micode.notes.gtask.exception（同步异常）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class NetworkFailureException extends Exception {
     /** 序列化版本号，用于反序列化时校验类结构版本的一致性 */

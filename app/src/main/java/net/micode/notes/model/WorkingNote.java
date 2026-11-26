@@ -29,14 +29,17 @@ import net.micode.notes.data.Notes.DataColumns;
 import net.micode.notes.data.Notes.DataConstants;
 import net.micode.notes.data.Notes.NoteColumns;
 import net.micode.notes.data.Notes.TextNote;
+import net.micode.notes.tool.ImageStore;
 import net.micode.notes.tool.ResourceParser.NoteBgResources;
+
+import java.util.ArrayList;
+import java.util.List;
 
 
 /**
  * 类名：WorkingNote
  * 功能：正在编辑中的便签模型，缓存编辑状态（内容、颜色、提醒时间、桌面小部件等），并提供加载与保存数据库的方法
  * 所属模块：net.micode.notes.model（数据模型层）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class WorkingNote {
     /** 底层数据操作的 Note 对象，负责把修改写入数据库 */
@@ -78,6 +81,9 @@ public class WorkingNote {
 
     /** 便签是否已被删除的标记 */
     private boolean mIsDeleted;
+
+    /** 便签的图片附件列表，按正文中的字符偏移升序 */
+    private List<ImageStore.Attachment> mImages = new ArrayList<ImageStore.Attachment>();
 
     /** 便签设置变更监听器，用于通知界面刷新 */
     private NoteSettingChangedListener mNoteSettingStatusListener;
@@ -232,6 +238,16 @@ public class WorkingNote {
             Log.e(TAG, "No data with id:" + mNoteId);
             throw new IllegalArgumentException("Unable to find note's data with id " + mNoteId);
         }
+        // 图片附件单独查询：正文里只有占位字符，图片信息都在这组附件行里
+        mImages = ImageStore.query(mContext.getContentResolver(), mNoteId);
+    }
+
+    /**
+     * 功能说明：获取当前便签的图片附件列表
+     * @return 附件列表，按正文中的字符偏移升序
+     */
+    public List<ImageStore.Attachment> getImages() {
+        return mImages;
     }
 
     /**

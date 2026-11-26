@@ -19,6 +19,7 @@
     android:layout_width="fill_parent"
     android:layout_height="fill_parent"
     android:background="@drawable/list_background"
+    android:fitsSystemWindows="true"
     xmlns:android="http://schemas.android.com/apk/res/android">
 
     <LinearLayout
@@ -31,15 +32,45 @@
             android:layout_width="fill_parent"
             android:layout_height="wrap_content">
 
-            <TextView
-                android:id="@+id/tv_modified_date"
-                android:layout_width="0dip"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_gravity="left|center_vertical"
-                android:layout_marginRight="8dip"
-                android:textAppearance="@style/TextAppearanceSecondaryItem" />
+            <ImageButton
+                android:id="@+id/btn_exit"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_gravity="center"
+                android:background="?android:attr/selectableItemBackground"
+                android:contentDescription="@string/note_exit"
+                android:padding="10dp"
+                android:src="@drawable/ic_arrow_back" />
 
+            <ImageButton
+                android:id="@+id/btn_undo"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_gravity="center"
+                android:background="?android:attr/selectableItemBackground"
+                android:contentDescription="@string/menu_undo"
+                android:padding="11dp"
+                android:src="@drawable/ic_undo" />
+
+            <ImageButton
+                android:id="@+id/btn_redo"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_gravity="center"
+                android:background="?android:attr/selectableItemBackground"
+                android:contentDescription="@string/menu_redo"
+                android:padding="11dp"
+                android:src="@drawable/ic_redo" />
+
+            <ImageButton
+                android:id="@+id/btn_edit_menu"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_gravity="center"
+                android:background="?android:attr/selectableItemBackground"
+                android:contentDescription="@string/menu_function_entry"
+                android:padding="10dp"
+                android:src="@drawable/ic_more" />
             <ImageView
                 android:id="@+id/iv_alert_icon"
                 android:layout_width="wrap_content"
@@ -62,6 +93,16 @@
                 android:layout_gravity="center"
                 android:background="@drawable/bg_btn_set_color" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/tv_modified_date"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="right"
+            android:paddingRight="14dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp"
+            android:textAppearance="@style/TextAppearanceSecondaryItem" />
 
         <LinearLayout
             android:id="@+id/sv_note_edit"
@@ -397,4 +438,79 @@
                 android:src="@drawable/selected" />
         </FrameLayout>
     </LinearLayout>
+
+    <!-- 选中文字后出现的操作条：全选 / 复制 / 粘贴 / 颜色 / 字号 -->
+    <HorizontalScrollView
+        android:id="@+id/selection_toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_gravity="bottom"
+        android:background="#F5FFFFFF"
+        android:elevation="8dp"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="6dp"
+            android:paddingTop="4dp"
+            android:paddingRight="6dp"
+            android:paddingBottom="4dp">
+
+            <TextView
+                android:id="@+id/btn_sel_bold"
+                style="@style/SelectionAction"
+                android:text="@string/selection_bold"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btn_sel_italic"
+                style="@style/SelectionAction"
+                android:text="@string/selection_italic"
+                android:textStyle="italic" />
+
+            <TextView
+                android:id="@+id/btn_sel_underline"
+                style="@style/SelectionAction"
+                android:text="@string/selection_underline" />
+
+            <TextView
+                android:id="@+id/btn_sel_strike"
+                style="@style/SelectionAction"
+                android:text="@string/selection_strike" />
+
+            <TextView
+                android:id="@+id/btn_sel_highlight"
+                style="@style/SelectionAction"
+                android:text="@string/selection_highlight" />
+
+            <TextView
+                android:id="@+id/btn_sel_size_s"
+                style="@style/SelectionAction"
+                android:text="@string/selection_size_s" />
+
+            <TextView
+                android:id="@+id/btn_sel_size_m"
+                style="@style/SelectionAction"
+                android:text="@string/selection_size_m" />
+
+            <TextView
+                android:id="@+id/btn_sel_size_l"
+                style="@style/SelectionAction"
+                android:text="@string/selection_size_l" />
+
+            <TextView
+                android:id="@+id/btn_sel_color"
+                style="@style/SelectionAction"
+                android:text="@string/selection_color" />
+
+            <TextView
+                android:id="@+id/btn_sel_size"
+                style="@style/SelectionAction"
+                android:text="@string/selection_size" />
+        </LinearLayout>
+    </HorizontalScrollView>
 </FrameLayout>

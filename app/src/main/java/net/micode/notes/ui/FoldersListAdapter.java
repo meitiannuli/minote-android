@@ -33,7 +33,6 @@ import net.micode.notes.data.Notes.NoteColumns;
  * 类名：FoldersListAdapter
  * 功能：文件夹列表适配器，把数据库中的文件夹数据绑定到列表视图，供用户选择笔记移动的目标文件夹
  * 所属模块：net.micode.notes.ui（界面层）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class FoldersListAdapter extends CursorAdapter {
     /** 数据库查询的投影列：只需文件夹 id 与名称两列 */

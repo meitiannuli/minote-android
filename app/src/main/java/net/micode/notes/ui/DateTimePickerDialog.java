@@ -33,7 +33,7 @@ import android.text.format.DateUtils;
  * 类名：DateTimePickerDialog
  * 功能：日期时间选择对话框，封装 DateTimePicker 控件，并在标题上实时显示用户选择的日期时间
  * 所属模块：net.micode.notes.ui（界面层）
- * 来源：小米便签（MiCode/Notes）开源项目
+
  */
 public class DateTimePickerDialog extends AlertDialog implements OnClickListener {
 

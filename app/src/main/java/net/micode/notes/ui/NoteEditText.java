@@ -19,7 +19,6 @@ package net.micode.notes.ui;
 import android.content.Context;
 import android.graphics.Rect;
 import android.text.Layout;
-import android.text.Selection;
 import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.style.URLSpan;
@@ -27,9 +26,10 @@ import android.util.AttributeSet;
 import android.util.Log;
 import android.view.ContextMenu;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.MenuItem;
 import android.view.MenuItem.OnMenuItemClickListener;
-import android.view.MotionEvent;
+import android.view.ViewConfiguration;
 import android.widget.EditText;
 
 import net.micode.notes.R;
@@ -41,7 +41,6 @@ import java.util.Map;
  * 类名：NoteEditText
  * 功能：便签编辑使用的自定义文本控件，在 EditText 基础上增加清单项联动、链接菜单等能力
  * 所属模块：net.micode.notes.ui（界面层）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class NoteEditText extends EditText {
     /** 日志标签，打印日志时用于标识来源为便签编辑文本控件 */
@@ -50,6 +49,16 @@ public class NoteEditText extends EditText {
     private int mIndex;
     /** 按下删除键时光标所在位置，用于判断删除是否会清空整个编辑项 */
     private int mSelectionStartBeforeDelete;
+
+    /** 按下点坐标，用于判断是否为横向拖拽选字 */
+    private float mDownX;
+    private float mDownY;
+
+    /** 拖拽起点对应的字符偏移 */
+    private int mDragAnchor = -1;
+
+    /** 是否正在拖拽选区 */
+    private boolean mDragSelecting;
 
     /** 电话链接的协议前缀 */
     private static final String SCHEME_TEL = "tel:" ;
@@ -149,34 +158,58 @@ public class NoteEditText extends EditText {
     }
 
     /**
-     * 功能说明：处理触摸事件，按下时把光标精确放到手指对应的文字位置
+     * 功能说明：在系统选区逻辑之上补充“按住横向拖动即选字”的鼠标/触屏行为：
+     * 纵向拖动仍然交给父容器滚动，避免影响正常滚动
      * @param event 触摸事件
-     * @return true 表示事件已被处理，false 表示交由父类继续处理
+     * @return true 表示事件已被本控件消费
      */
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        switch (event.getAction()) {
+        if (getLayout() == null) {
+            return super.onTouchEvent(event);
+        }
+        final int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+        switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-
-                // 把触摸点坐标换算为文本内的偏移坐标（去掉内边距、加上滚动量）
-                int x = (int) event.getX();
-                int y = (int) event.getY();
-                x -= getTotalPaddingLeft();
-                y -= getTotalPaddingTop();
-                x += getScrollX();
-                y += getScrollY();
-
-                // 由坐标反推行号与字符偏移，实现“点哪光标就停哪”
-                Layout layout = getLayout();
-                int line = layout.getLineForVertical(y);
-                int off = layout.getOffsetForHorizontal(line, x);
-                Selection.setSelection(getText(), off);
+                mDownX = event.getX();
+                mDownY = event.getY();
+                mDragSelecting = false;
+                mDragAnchor = getOffsetForPosition(mDownX, mDownY);
+                // 已有选区时，从靠近按下点的一端开始扩展
+                int selStart = getSelectionStart();
+                int selEnd = getSelectionEnd();
+                if (selStart >= 0 && selEnd >= 0 && selStart != selEnd) {
+                    mDragAnchor = Math.abs(mDragAnchor - selStart) <= Math.abs(mDragAnchor - selEnd)
+                            ? selStart : selEnd;
+                }
+                break;
+            case MotionEvent.ACTION_MOVE:
+                float dx = Math.abs(event.getX() - mDownX);
+                float dy = Math.abs(event.getY() - mDownY);
+                // 只接管“横向为主”的拖动
+                if (dx > slop * 2 && (dx > dy * 1.5f || mDragSelecting)) {
+                    int offset = getOffsetForPosition(event.getX(), event.getY());
+                    if (mDragAnchor < 0) {
+                        mDragAnchor = offset;
+                    }
+                    mDragSelecting = true;
+                    setSelection(Math.min(mDragAnchor, offset), Math.max(mDragAnchor, offset));
+                    return true;
+                }
+                break;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                boolean wasSelecting = mDragSelecting;
+                mDragSelecting = false;
+                if (wasSelecting) {
+                    return true;
+                }
+                break;
+            default:
                 break;
         }
-
         return super.onTouchEvent(event);
     }
-
     /**
      * 功能说明：按键按下时的处理：记录删除键按下时的光标位置，为回车/删除的联动做准备
      * @param keyCode 按键码
@@ -256,6 +289,43 @@ public class NoteEditText extends EditText {
             }
         }
         super.onFocusChanged(focused, direction, previouslyFocusedRect);
+    }
+
+    /** 选区变化监听器，由宿主设置，用于显示或隐藏格式工具条 */
+    private OnSelectionChangedListener mSelectionChangedListener;
+
+    /**
+     * 接口名：OnSelectionChangedListener
+     * 功能：选区变化回调，宿主据此决定是否显示“全选/复制/粘贴/颜色/字号”工具条
+     */
+    public interface OnSelectionChangedListener {
+        /**
+         * 功能说明：选区发生变化
+         * @param start 选区起点
+         * @param end 选区终点
+         */
+        void onSelectionChanged(int start, int end);
+    }
+
+    /**
+     * 功能说明：设置选区变化监听器
+     * @param listener 监听器，可为 null
+     */
+    public void setOnSelectionChangedListener(OnSelectionChangedListener listener) {
+        mSelectionChangedListener = listener;
+    }
+
+    /**
+     * 功能说明：选区变化时转发给宿主
+     * @param selStart 选区起点
+     * @param selEnd 选区终点
+     */
+    @Override
+    protected void onSelectionChanged(int selStart, int selEnd) {
+        super.onSelectionChanged(selStart, selEnd);
+        if (mSelectionChangedListener != null) {
+            mSelectionChangedListener.onSelectionChanged(selStart, selEnd);
+        }
     }
 
     /**

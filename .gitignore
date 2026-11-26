@@ -13,3 +13,8 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# signing files (do not commit)
+keystore/
+*.jks
+*.keystore

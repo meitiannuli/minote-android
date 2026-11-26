@@ -33,7 +33,6 @@ import net.micode.notes.ui.NotesPreferenceActivity;
  * 类名：GTaskASyncTask
  * 功能：异步执行 Google Tasks 同步任务的封装类，在后台线程运行同步流程并实时发布同步进度通知
  * 所属模块：net.micode.notes.gtask.remote（Google Tasks 同步通信与调度）
- * 来源：小米便签（MiCode/Notes）开源项目
  */
 public class GTaskASyncTask extends AsyncTask<Void, String, Integer> {
 
