@@ -36,13 +36,20 @@ public class MockLlmClient implements LlmClient {
     public AgentMessage chat(List<AgentMessage> history, String toolsJson) {
         AgentMessage lastTool = null;
         String input = "";
+        // 只看最后一轮用户消息之后的内容，避免把上一轮的工具结果当成这一轮的
+        int lastUser = -1;
         for (int i = history.size() - 1; i >= 0; i--) {
-            AgentMessage message = history.get(i);
-            if (lastTool == null && AgentMessage.ROLE_TOOL.equals(message.role)) {
-                lastTool = message;
+            if (AgentMessage.ROLE_USER.equals(history.get(i).role)) {
+                lastUser = i;
+                input = history.get(i).content;
+                break;
             }
-            if (input.length() == 0 && AgentMessage.ROLE_USER.equals(message.role)) {
-                input = message.content;
+        }
+        for (int i = history.size() - 1; i > lastUser; i--) {
+            AgentMessage message = history.get(i);
+            if (AgentMessage.ROLE_TOOL.equals(message.role)) {
+                lastTool = message;
+                break;
             }
         }
         if (lastTool != null) {

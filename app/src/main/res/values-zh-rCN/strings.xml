@@ -82,8 +82,7 @@
     <string name="agent_test_running">正在测试…</string>
     <string name="agent_localhost_error">无法连接：127.0.0.1 / localhost 指的是手机本机，真机上请填写服务商的公网地址，例如 https://api.deepseek.com/v1</string>
     <string name="agent_url_hint">127.0.0.1 / localhost 指向手机本机，请填写公网 API 地址</string>
-    <string name="agent_tool_list_folders">列出文件夹</string>
-    <string name="agent_tool_search_notes">搜索便签</string>
+    <string name="agent_tool_notes">便签操作</string>
     <string name="menu_insert_image">插入图片</string>
     <string name="image_limit_reached">每条便签最多 9 张图片</string>
     <string name="image_import_failed">图片添加失败</string>

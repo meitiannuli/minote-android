@@ -43,8 +43,7 @@ import net.micode.notes.agent.HttpLlmClient;
 import net.micode.notes.agent.LlmClient;
 import net.micode.notes.agent.MockLlmClient;
 import net.micode.notes.agent.ToolRegistry;
-import net.micode.notes.agent.tools.ListFoldersTool;
-import net.micode.notes.agent.tools.SearchNotesTool;
+import net.micode.notes.agent.tools.NotesTool;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -145,8 +144,7 @@ public class AgentActivity extends Activity implements View.OnClickListener {
     private void setupLoop() {
         mConfig = HttpLlmClient.Config.load(this);
         ToolRegistry registry = new ToolRegistry();
-        registry.register(new ListFoldersTool(this));
-        registry.register(new SearchNotesTool(this));
+        registry.register(new NotesTool(this));
         LlmClient client = mConfig.isComplete() ? new HttpLlmClient(mConfig)
                 : new MockLlmClient();
         mLoop = new AgentLoop(client, registry);
@@ -401,12 +399,7 @@ public class AgentActivity extends Activity implements View.OnClickListener {
     private void addToolCard(String toolName, String summary) {
         TextView card = new TextView(this);
         // 工具名转成中文展示，避免界面上出现英文标识
-        String displayName = toolName;
-        if ("list_folders".equals(toolName)) {
-            displayName = getString(R.string.agent_tool_list_folders);
-        } else if ("search_notes".equals(toolName)) {
-            displayName = getString(R.string.agent_tool_search_notes);
-        }
+        String displayName = getString(R.string.agent_tool_notes);
         card.setText(getString(R.string.agent_tool_card, displayName, summary));
         card.setTextSize(12);
         card.setTextColor(0xFFA0A0A0);

@@ -82,8 +82,7 @@
     <string name="agent_test_running">Testing…</string>
     <string name="agent_localhost_error">Cannot connect: 127.0.0.1 / localhost means this phone itself. On a real device, use the provider public API URL, e.g. https://api.deepseek.com/v1</string>
     <string name="agent_url_hint">127.0.0.1 / localhost points to this phone. Use a public API URL.</string>
-    <string name="agent_tool_list_folders">List folders</string>
-    <string name="agent_tool_search_notes">Search notes</string>
+    <string name="agent_tool_notes">Notes</string>
     <string name="menu_insert_image">Insert image</string>
     <string name="image_limit_reached">Up to 9 images per note</string>
     <string name="image_import_failed">Failed to add image</string>
