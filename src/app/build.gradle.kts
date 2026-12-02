@@ -1,3 +1,4 @@
+import java.io.File
 import java.util.Properties
 
 plugins {
@@ -22,11 +23,20 @@ android {
 
     signingConfigs {
         create("release") {
+            // 工程根目录是 src/，签名文件与 local.properties 仍在仓库根目录，这里做兼容回退
+            val repoRoot = rootProject.projectDir.parentFile
             val localProps = Properties().apply {
-                val f = rootProject.file("local.properties")
-                if (f.exists()) f.inputStream().use { load(it) }
+                listOf(
+                    File(repoRoot, "local.properties"),
+                    rootProject.file("local.properties")
+                ).filter { it.exists() }.forEach { file ->
+                    file.inputStream().use { load(it) }
+                }
             }
-            storeFile = rootProject.file("keystore/micode-notes.jks")
+            storeFile = listOf(
+                rootProject.file("keystore/micode-notes.jks"),
+                File(repoRoot, "keystore/micode-notes.jks")
+            ).firstOrNull { it.exists() }
             storePassword = localProps.getProperty("RELEASE_STORE_PASSWORD")
                 ?: System.getenv("RELEASE_STORE_PASSWORD") ?: ""
             keyAlias = "micode"

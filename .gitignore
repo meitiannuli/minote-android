@@ -20,3 +20,6 @@ keystore/
 *.keystore
 
 .idea/
+
+# Gradle build output of the src/ project root
+src/build/
